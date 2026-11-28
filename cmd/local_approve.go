@@ -1,9 +1,7 @@
 package cmd
 
 import (
-	"bufio"
 	"fmt"
-	"strings"
 
 	"github.com/mmmnt/flmnt-cli/internal/localadmin"
 	"github.com/spf13/cobra"
@@ -58,19 +56,6 @@ var localApproveCmd = &cobra.Command{
 		fmt.Fprintln(cmd.OutOrStdout(), done)
 		return nil
 	},
-}
-
-// confirm asks the question on stdout and reads one line from stdin; only y/yes is a yes. A closed
-// stdin is a no — nothing is approved by default.
-func confirm(cmd *cobra.Command, question string) bool {
-	fmt.Fprint(cmd.OutOrStdout(), question+" [y/N] ")
-	line, _ := bufio.NewReader(cmd.InOrStdin()).ReadString('\n')
-	fmt.Fprintln(cmd.OutOrStdout())
-	switch strings.ToLower(strings.TrimSpace(line)) {
-	case "y", "yes":
-		return true
-	}
-	return false
 }
 
 func init() {
