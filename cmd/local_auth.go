@@ -9,6 +9,12 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// cliTool is the CLI's own OAuth client id on the local broker: the device grant `flmnt login --local`
+// runs, and the tool `flmnt local approve` derives the client id for when the pending sign-in is the
+// CLI's own. Without it the local token would be another client's and every entry the CLI writes
+// would be attributed to that client.
+const cliTool = "flmnt-cli"
+
 // loginRequired is the refusal for a hosted server with no stored token: the keychain is filled per
 // server URL by `flmnt login`.
 func loginRequired(serverURL string) error {
