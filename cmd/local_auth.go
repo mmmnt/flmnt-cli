@@ -15,20 +15,23 @@ import (
 // would be attributed to that client.
 const cliTool = "flmnt-cli"
 
-// loginRequired is the refusal for a hosted server with no stored token: the keychain is filled per
-// server URL by `flmnt login`.
+// loginRequired is the refusal for a server with no stored token. The keychain is filled per server
+// URL, so the hint names the login that fills it for THIS one: `flmnt login --local` for the harness,
+// `flmnt login` for a hosted flmnt.
 func loginRequired(serverURL string) error {
-	return fmt.Errorf("not logged in to %s: run `flmnt login --server-url %s`", serverURL, serverURL)
+	login := "flmnt login"
+	if httpx.IsLoopback(serverURL) {
+		login = "flmnt login --local"
+	}
+	return fmt.Errorf("not logged in to %s: run `%s --server-url %s`", serverURL, login, serverURL)
 }
 
-// bestEffortBearer returns a fresh "Bearer <token>" if logged in to a hosted serverURL, else "". A
-// loopback server is never sent one: this machine's flmnt acts as its own local identity and reads no
-// Authorization header (CD-10), and `flmnt login --local` obtains no token (CL-2). Nothing is ever
-// substituted when the keychain holds none.
+// bestEffortBearer returns a fresh "Bearer <token>" if logged in to serverURL, else "". The keychain
+// is the one credential, a loopback server and a hosted one alike: `flmnt login --local` stores the
+// harness token under the local server URL exactly as `flmnt login` stores the hosted one, and the
+// harness router and MCP require it (QRM-ADR-015; the founder, 2026-11-28, "CLI sends loopback token
+// again", flmnt 78e9695d). Nothing is ever substituted when the keychain holds none.
 func bestEffortBearer(cmd *cobra.Command, serverURL string) string {
-	if httpx.IsLoopback(serverURL) {
-		return ""
-	}
 	tokens, err := authHeaderLoadToken(serverURL)
 	if err != nil {
 		return ""

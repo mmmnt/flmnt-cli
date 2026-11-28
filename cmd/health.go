@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
+	"github.com/mmmnt/flmnt-cli/v2/internal/auth"
 	"github.com/mmmnt/flmnt-cli/v2/internal/env"
 	"github.com/mmmnt/flmnt-cli/v2/internal/health"
 	"github.com/mmmnt/flmnt-cli/v2/internal/httpx"
@@ -17,7 +19,8 @@ var healthCmd = &cobra.Command{
 	Long: "Probes /health on the configured server — the local harness when the server URL is loopback,\n" +
 		"the hosted MCP otherwise — and says which environment that is. CORE_URL, ENGINE_URL and\n" +
 		"FLMNT_PROXY_PORT add probes for the older host-port local stack only when they are set. On a\n" +
-		"local server the local identity is reported too: its sub, or that there is none.",
+		"local server the local identity and the stored harness token are reported too: the sub and who the\n" +
+		"token is for, or that there is none and the login that records it.",
 	Run: func(cmd *cobra.Command, args []string) {
 		serverURL := resolveAuthServerURL(cmd)
 		cfg := health.Config{
@@ -30,7 +33,7 @@ var healthCmd = &cobra.Command{
 		}
 		results := health.Check(cfg)
 		if httpx.IsLoopback(serverURL) {
-			results = append(results, localIdentityResult())
+			results = append(results, localIdentityResult(), localTokenResult(cmd, serverURL))
 		}
 		out := cmd.OutOrStdout()
 		fmt.Fprintln(out, HealthEnvironmentLine(serverURL))
@@ -52,9 +55,9 @@ func HealthEnvironmentLine(serverURL string) string {
 	}
 }
 
-// localIdentityResult reports the local identity on a local server: this machine's flmnt acts as it,
-// and the CLI sends no token (CD-10), so the identity `flmnt login --local` records is what a local
-// session stands on. The hooks stay quiet by contract, so its absence would otherwise surface nowhere.
+// localIdentityResult reports the local identity on a local server: the sub `flmnt login --local`
+// records and the harness token is approved for. The hooks stay quiet by contract, so its absence
+// would otherwise surface nowhere.
 func localIdentityResult() health.Result {
 	id, err := identityLoad()
 	if err != nil || id.Sub == "" {
@@ -63,12 +66,28 @@ func localIdentityResult() health.Result {
 	return health.Result{Service: "identity", OK: true, Message: id.Sub}
 }
 
+// localTokenResult reports the harness credential: the token `flmnt login --local` stored under the
+// server URL, which the CLI sends on loopback (flmnt 78e9695d). The hooks that use it stay quiet by
+// contract, so an absent token would otherwise surface nowhere; this is where it does, with the login
+// that fills it.
+func localTokenResult(cmd *cobra.Command, serverURL string) health.Result {
+	bearer := bestEffortBearer(cmd, serverURL)
+	if bearer == "" {
+		return health.Result{Service: "token", OK: false, Message: loginRequired(serverURL).Error()}
+	}
+	actor := "present"
+	if claims, err := auth.DecodeUnverified(strings.TrimPrefix(bearer, "Bearer ")); err == nil {
+		actor = "present for " + identityOf(claims)
+	}
+	return health.Result{Service: "token", OK: true, Message: actor}
+}
+
 func RenderHealth(w io.Writer, results []health.Result) bool {
 	allOK, localDown := true, false
 	for _, r := range results {
 		if !r.OK {
 			allOK = false
-			localDown = localDown || (r.Service != "mcp" && r.Service != "identity")
+			localDown = localDown || (r.Service != "mcp" && r.Service != "identity" && r.Service != "token")
 		}
 	}
 	if localDown {
@@ -76,7 +95,7 @@ func RenderHealth(w io.Writer, results []health.Result) bool {
 	}
 	for _, r := range results {
 		status := "ok"
-		if r.Service == "identity" && r.OK {
+		if (r.Service == "identity" || r.Service == "token") && r.OK {
 			status = "ok — " + r.Message
 		}
 		if !r.OK {

@@ -12,6 +12,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/mmmnt/flmnt-cli/v2/internal/auth"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )
@@ -62,6 +63,8 @@ func runDoorVerb(t *testing.T, stdin string, args ...string) (stdout, stderr str
 	t.Chdir(t.TempDir())
 	t.Setenv("FLMNT_GRAPHQL_ENDPOINT", "")
 	t.Setenv("FILAMENT_GRAPHQL_ENDPOINT", "")
+	t.Setenv("FLMNT_SERVER_URL", "")
+	t.Setenv("QUORUM_SERVER_URL", "")
 	resetFlags(rootCmd)
 	var out, errb bytes.Buffer
 	rootCmd.SetOut(&out)
@@ -80,7 +83,7 @@ const (
 	notFound      = `{"data":null,"errors":[{"message":"WORKSPACE_NOT_FOUND","extensions":{"code":"WORKSPACE_NOT_FOUND","detail":"no live workspace is named lab book","remedy":"name a live workspace, or list them with flmnt workspace list","status":404,"context":"Workspaces","details":{"workspace":"lab book"}}}]}`
 )
 
-func TestInvitePrintsTheCodeOnceAndSendsNoHeader(t *testing.T) {
+func TestInvitePrintsTheCodeOnceAndSendsNoHeaderWithoutALogin(t *testing.T) {
 	endpoint, got := fakeRouter(t, lookupLabBook, inviteMinted)
 	out, stderr, err := runDoorVerb(t, "", "connection", "invite", "--workspace", "lab book", "--role", "write", "--graphql-endpoint", endpoint)
 	if err != nil {
@@ -98,6 +101,50 @@ func TestInvitePrintsTheCodeOnceAndSendsNoHeader(t *testing.T) {
 		if s.Auth != "" {
 			t.Fatalf("Authorization sent: %q", s.Auth)
 		}
+	}
+}
+
+/*
+A local login's door verbs send the harness token `flmnt login --local` stored under the session's
+
+	loopback server URL, as every other loopback command does (flmnt 78e9695d): the router the door is
+	federated behind requires it. A hosted login's token is never sent to the door.
+*/
+func TestTheDoorVerbsSendTheLocalLoginsTokenAndNeverAHostedOne(t *testing.T) {
+	for name, tc := range map[string]struct {
+		session auth.CLIConfig
+		want    string
+	}{
+		"local login":  {auth.CLIConfig{Login: auth.LoginLocal, ServerURL: "http://localhost:8000/mcp", Sub: testLocalSub}, "Bearer "},
+		"hosted login": {auth.CLIConfig{Login: auth.LoginHosted, ServerURL: "https://mcp.production.flmnt.ai/mcp"}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			token := freshJWT(t, testLocalSub)
+			if tc.want != "" {
+				tc.want += token
+			}
+			var asked []string
+			origTok, origCfg := authHeaderLoadToken, authHeaderLoadConfig
+			t.Cleanup(func() { authHeaderLoadToken, authHeaderLoadConfig = origTok, origCfg })
+			authHeaderLoadToken = func(serverURL string) (auth.TokenSet, error) {
+				asked = append(asked, serverURL)
+				return auth.TokenSet{AccessToken: token}, nil
+			}
+			authHeaderLoadConfig = func() (auth.CLIConfig, error) { return tc.session, nil }
+			t.Setenv("FLMNT_TOKEN_URL", "http://localhost:8000/token")
+			t.Setenv("FLMNT_CLIENT_ID", cliTool)
+
+			endpoint, got := fakeRouter(t, `{"data":{"listConnections":{"people":[]}}}`)
+			if _, stderr, err := runDoorVerb(t, "", "connection", "list", "--graphql-endpoint", endpoint); err != nil {
+				t.Fatalf("%v: %s", err, stderr)
+			}
+			if (*got)[0].Auth != tc.want {
+				t.Fatalf("Authorization sent: %q, want %q", (*got)[0].Auth, tc.want)
+			}
+			if tc.want == "" && len(asked) != 0 {
+				t.Fatalf("a hosted login's token was read for the door: %v", asked)
+			}
+		})
 	}
 }
 

@@ -5,11 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/mmmnt/flmnt-cli/v2/internal/apiclient"
 	"github.com/mmmnt/flmnt-cli/v2/internal/auth"
 	"github.com/mmmnt/flmnt-cli/v2/internal/door"
 	"github.com/mmmnt/flmnt-cli/v2/internal/env"
+	"github.com/mmmnt/flmnt-cli/v2/internal/httpx"
 	"github.com/mmmnt/flmnt-cli/v2/internal/setup"
 	"github.com/spf13/cobra"
 )
@@ -40,15 +42,27 @@ func resolveDoorEndpoint(cmd *cobra.Command) string {
 }
 
 var newDoorClient = func(cmd *cobra.Command) (*door.Client, error) {
-	return door.New(resolveDoorEndpoint(cmd))
+	return door.New(resolveDoorEndpoint(cmd), doorToken(cmd))
 }
 
-// doorCommand marks a door verb: its errors are rendered by the verb, and it takes --json and
-// --graphql-endpoint.
+// doorToken is the harness token the door verbs send: the one `flmnt login --local` stored under the
+// session's loopback server URL, read through bestEffortBearer like every other loopback command's
+// (flmnt 78e9695d). A hosted session's token is never sent to the door, and with no session nothing is.
+func doorToken(cmd *cobra.Command) string {
+	serverURL := resolveAuthServerURL(cmd)
+	if !httpx.IsLoopback(serverURL) {
+		return ""
+	}
+	return strings.TrimPrefix(bestEffortBearer(cmd, serverURL), "Bearer ")
+}
+
+// doorCommand marks a door verb: its errors are rendered by the verb, and it takes --json,
+// --graphql-endpoint and --server-url.
 func doorCommand(c *cobra.Command) *cobra.Command {
 	c.SilenceErrors = true
 	c.Flags().Bool("json", false, "print the door's answer as JSON (a refusal: its extensions object, on stderr)")
 	c.Flags().String("graphql-endpoint", "", "the router's GraphQL endpoint on this machine (default: .flmnt.json local_graphql_endpoint, else "+door.DefaultEndpoint+")")
+	c.Flags().String("server-url", "", "the loopback server whose harness token (`flmnt login --local`) is sent (default: the login)")
 	return c
 }
 

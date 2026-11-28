@@ -9,11 +9,12 @@ import (
 )
 
 /*
-`flmnt workspace list` on a loopback server sends no Authorization header (CD-10), even with a token
+`flmnt workspace list` authenticates through the same bearer path as brief and derive: the keychain
 
-	left in the keychain, and is not refused for lacking one.
+	token stored under the server URL. For a loopback server that is the one `flmnt login --local`
+	stores, so the harness lists its workspaces without a hosted `flmnt login`.
 */
-func TestWorkspaceClientSendsNoHeaderToALoopbackServer(t *testing.T) {
+func TestWorkspaceClientAuthenticatesFromTheKeychainForALoopbackServer(t *testing.T) {
 	var seen string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		seen = r.Header.Get("Authorization")
@@ -21,7 +22,8 @@ func TestWorkspaceClientSendsNoHeaderToALoopbackServer(t *testing.T) {
 	}))
 	defer srv.Close()
 	t.Setenv("FILAMENT_GRAPHQL_ENDPOINT", srv.URL)
-	stubKeychain(t, freshJWT(t, "a-token-left-from-before"), nil)
+	token := freshJWT(t, "local-login")
+	stubKeychain(t, token, nil)
 	if err := workspaceListCmd.Flags().Set("server-url", "http://localhost:8000/mcp"); err != nil {
 		t.Fatal(err)
 	}
@@ -34,15 +36,16 @@ func TestWorkspaceClientSendsNoHeaderToALoopbackServer(t *testing.T) {
 	if _, err := myWorkspaces(client); err != nil {
 		t.Fatal(err)
 	}
-	if seen != "" {
-		t.Fatalf("the router saw %q, want no Authorization header", seen)
+	if seen != "Bearer "+token {
+		t.Fatalf("the router saw %q, want the keychain token", seen)
 	}
 }
 
 /*
-A hosted server with no stored token is refused with the login that fills the keychain for it; a
+A server with no stored token is refused the same way, local and hosted alike, and the hint names the
 
-	loopback server needs none.
+	login that fills the keychain for THAT server: `flmnt login --local` for the harness — the old hint
+	pointed at a helper flag for a local server — and `flmnt login` for a hosted one.
 */
 func TestWorkspaceClientRefusalNamesTheLoginForTheServer(t *testing.T) {
 	t.Setenv("FILAMENT_GRAPHQL_ENDPOINT", "http://127.0.0.1:1/graphql")
@@ -50,6 +53,7 @@ func TestWorkspaceClientRefusalNamesTheLoginForTheServer(t *testing.T) {
 	t.Cleanup(func() { _ = workspaceListCmd.Flags().Set("server-url", "") })
 
 	cases := map[string]string{
+		"http://localhost:8000/mcp":           "not logged in to http://localhost:8000/mcp: run `flmnt login --local --server-url http://localhost:8000/mcp`",
 		"https://mcp.production.flmnt.ai/mcp": "not logged in to https://mcp.production.flmnt.ai/mcp: run `flmnt login --server-url https://mcp.production.flmnt.ai/mcp`",
 	}
 	for server, want := range cases {

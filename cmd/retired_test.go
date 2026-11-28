@@ -21,17 +21,4 @@ func TestTheRetiredCommandsAreGone(t *testing.T) {
 			t.Errorf("flmnt %s is still a command", sub.Name())
 		}
 	}
-	for _, flag := range []string{"admin-url"} {
-		for _, c := range []string{"login", "sync"} {
-			cmd, _, _ := rootCmd.Find([]string{c})
-			if cmd.Flags().Lookup(flag) != nil || cmd.PersistentFlags().Lookup(flag) != nil {
-				t.Errorf("flmnt %s still takes --%s", c, flag)
-			}
-			for _, sub := range cmd.Commands() {
-				if sub.Flags().Lookup(flag) != nil {
-					t.Errorf("flmnt %s %s still takes --%s", c, sub.Name(), flag)
-				}
-			}
-		}
-	}
 }

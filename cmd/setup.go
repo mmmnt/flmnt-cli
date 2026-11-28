@@ -93,7 +93,8 @@ var setupCmd = &cobra.Command{
 // reached, so setup still works offline against a known id.
 //
 // A host's setup (a loopback --server-url) resolves it through the door's workspaceLookup on this
-// machine, with no Authorization header (CD-8, CD-10); the lookup's refusal passes through.
+// machine (CD-8), sending the harness token `flmnt login --local` stored for that server; the lookup's
+// refusal passes through.
 func resolveSetupProject(cmd *cobra.Command, arg string) (id, name string, err error) {
 	if serverURL, _ := cmd.Flags().GetString("server-url"); httpx.IsLoopback(serverURL) {
 		return resolveSetupProjectOnThisMachine(cmd, arg)
@@ -146,8 +147,7 @@ func resolveProject(cmd *cobra.Command, repoDir string) string {
 	}
 	resolved := resolveProjectWith(flag, pinned, func(arg string) (string, error) {
 		// The hooks resolve a name only against a hosted server: on this machine the flag is taken as
-		// given, as it was when a local server had no token to send, so a prompt hook sends nothing
-		// before it needs to.
+		// given, so a prompt hook sends nothing before it needs to.
 		if httpx.IsLoopback(resolveAuthServerURL(cmd)) {
 			return "", errNoWorkspaceClient
 		}
