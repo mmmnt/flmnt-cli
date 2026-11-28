@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/mmmnt/flmnt-cli/internal/apiclient"
-	"github.com/mmmnt/flmnt-cli/internal/session"
+	"github.com/mmmnt/flmnt-cli/v2/internal/apiclient"
+	"github.com/mmmnt/flmnt-cli/v2/internal/session"
 )
 
 // reminder is the nudge for a session with no fresh keyframe. It names the session's exact keyframe stream,

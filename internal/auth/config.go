@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/mmmnt/flmnt-cli/internal/home"
+	"github.com/mmmnt/flmnt-cli/v2/internal/home"
 	"io/fs"
 	"os"
 	"path/filepath"

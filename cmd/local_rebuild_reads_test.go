@@ -1,0 +1,92 @@
+package cmd
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/mmmnt/flmnt-cli/v2/internal/auth"
+)
+
+const (
+	parityDiffers = `{"data":{"parityResult":{"__typename":"ParityResult","workspace":"6f9619ff-8b86-4d11-b42d-00c04fc964ff","parity":{"ok":false,"differences":["graph: entry e1 missing"]},"at":"2026-11-26T10:00:00Z"}}}`
+	parityAbsent  = `{"data":{"parityResult":{"__typename":"Absence","status":"not_found","detail":"no rebuild of this workspace has finished"}}}`
+	progressShown = `{"data":{"rebuildProgress":{"__typename":"RebuildProgress","workspace":"6f9619ff-8b86-4d11-b42d-00c04fc964ff","replayed":128,"at":"2026-11-26T10:00:00Z"}}}`
+)
+
+func TestLocalParityPrintsEachDifference(t *testing.T) {
+	endpoint, got := fakeRouter(t, lookupLabBook, parityDiffers)
+	out, stderr, err := runDoorVerb(t, "", "local", "parity", "--workspace", "lab book", "--graphql-endpoint", endpoint)
+	if err != nil {
+		t.Fatalf("%v: %s", err, stderr)
+	}
+	want := "Parity of lab book: 1 difference(s) (rebuild finished 2026-11-26T10:00:00Z)\n  - graph: entry e1 missing\n"
+	if out != want || (*got)[1].Variables["w"] != "6f9619ff-8b86-4d11-b42d-00c04fc964ff" {
+		t.Fatalf("got %q", out)
+	}
+}
+
+func TestAnAbsenceIsDataAndExitsZero(t *testing.T) {
+	endpoint, _ := fakeRouter(t, lookupLabBook, parityAbsent)
+	out, _, err := runDoorVerb(t, "", "local", "parity", "--workspace", "lab book", "--graphql-endpoint", endpoint)
+	if err != nil || out != "No parity for lab book: no rebuild of this workspace has finished\n" {
+		t.Fatalf("%v: %q", err, out)
+	}
+	out, _, err = runDoorVerb(t, "", "local", "parity", "--workspace", "lab book", "--json", "--graphql-endpoint", endpoint)
+	var v map[string]any
+	if err != nil || json.Unmarshal([]byte(out), &v) != nil || v["status"] != "not_found" || v["detail"] == "" {
+		t.Fatalf("%v: %q", err, out)
+	}
+}
+
+func TestLocalProgressPrintsTheReplayedCount(t *testing.T) {
+	endpoint, _ := fakeRouter(t, lookupLabBook, progressShown)
+	out, _, err := runDoorVerb(t, "", "local", "progress", "--workspace", "lab book", "--graphql-endpoint", endpoint)
+	if err != nil || out != "The latest rebuild of lab book replayed 128 entries (finished 2026-11-26T10:00:00Z)\n" {
+		t.Fatalf("%v: %q", err, out)
+	}
+}
+
+// runWithCheckout runs a verb with HOME and the working directory already prepared by the test.
+func runWithCheckout(t *testing.T, args ...string) (string, string, error) {
+	t.Helper()
+	resetFlags(rootCmd)
+	var out, errb bytes.Buffer
+	rootCmd.SetOut(&out)
+	rootCmd.SetErr(&errb)
+	rootCmd.SetArgs(args)
+	err := rootCmd.Execute()
+	return out.String(), errb.String(), err
+}
+
+func TestTheDefaultWorkspaceIsTheCheckoutsProjectThenTheActiveOne(t *testing.T) {
+	endpoint, got := fakeRouter(t, lookupLabBook, progressShown)
+	t.Setenv("HOME", t.TempDir())
+	_ = auth.SaveConfig(auth.CLIConfig{ActiveWorkspaceID: "active-ws"})
+	dir := t.TempDir()
+	t.Chdir(dir)
+	writeFile(t, dir+"/.flmnt.json", `{"project_id":"pinned-ws"}`)
+	if _, stderr, err := runWithCheckout(t, "local", "progress", "--graphql-endpoint", endpoint); err != nil {
+		t.Fatalf("%v: %s", err, stderr)
+	}
+	if (*got)[0].Variables["w"] != "pinned-ws" {
+		t.Fatalf("the checkout's project_id comes first: %+v", (*got)[0].Variables)
+	}
+	t.Chdir(t.TempDir())
+	if _, stderr, err := runWithCheckout(t, "local", "progress", "--graphql-endpoint", endpoint); err != nil {
+		t.Fatalf("%v: %s", err, stderr)
+	}
+	if (*got)[2].Variables["w"] != "active-ws" {
+		t.Fatalf("then the active workspace: %+v", (*got)[2].Variables)
+	}
+}
+
+func TestWithNoWorkspaceAnywhereItIsRefusedBeforeAnyCall(t *testing.T) {
+	endpoint, got := fakeRouter(t, lookupLabBook)
+	_, stderr, err := runDoorVerb(t, "", "local", "parity", "--graphql-endpoint", endpoint)
+	if !errors.Is(err, errReported) || !strings.Contains(stderr, "no workspace named") || len(*got) != 0 {
+		t.Fatalf("%v: %s (%d sends)", err, stderr, len(*got))
+	}
+}

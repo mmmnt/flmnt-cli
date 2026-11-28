@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/mmmnt/flmnt-cli/internal/apiclient"
+	"github.com/mmmnt/flmnt-cli/v2/internal/apiclient"
 )
 
 // eventEnvelope mirrors the core entry shape memoryDerive accepts (full-fidelity: ids/timestamps

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mmmnt/flmnt-cli/internal/apiclient"
+	"github.com/mmmnt/flmnt-cli/v2/internal/apiclient"
 )
 
 func gqlServer(body string) *httptest.Server {

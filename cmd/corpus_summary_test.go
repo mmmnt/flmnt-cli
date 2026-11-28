@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mmmnt/flmnt-cli/internal/corpus"
+	"github.com/mmmnt/flmnt-cli/v2/internal/corpus"
 )
 
 func TestCorpusSummaryNamesEveryDocumentItsSectionsAndWhatItLeftOut(t *testing.T) {

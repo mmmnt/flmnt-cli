@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/mmmnt/flmnt-cli/internal/proxy"
+	"github.com/mmmnt/flmnt-cli/v2/internal/proxy"
 )
 
 func TestProxyInjectsAuthHeader(t *testing.T) {

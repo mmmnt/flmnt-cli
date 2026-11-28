@@ -10,7 +10,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/mmmnt/flmnt-cli/internal/apiclient"
+	"github.com/mmmnt/flmnt-cli/v2/internal/apiclient"
 )
 
 // Client writes single entries to flmnt through the authenticated router GraphQL.

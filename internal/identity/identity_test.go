@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/99designs/keyring"
-	"github.com/mmmnt/flmnt-cli/internal/auth"
+	"github.com/mmmnt/flmnt-cli/v2/internal/auth"
 )
 
 // memoryRing gives a test its own in-memory keyring and a fresh HOME, so nothing reaches the real keychain.

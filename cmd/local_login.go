@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/mmmnt/flmnt-cli/internal/auth"
-	"github.com/mmmnt/flmnt-cli/internal/env"
-	"github.com/mmmnt/flmnt-cli/internal/httpx"
-	"github.com/mmmnt/flmnt-cli/internal/identity"
+	"github.com/mmmnt/flmnt-cli/v2/internal/auth"
+	"github.com/mmmnt/flmnt-cli/v2/internal/env"
+	"github.com/mmmnt/flmnt-cli/v2/internal/httpx"
+	"github.com/mmmnt/flmnt-cli/v2/internal/identity"
 	"github.com/spf13/cobra"
 )
 
@@ -26,8 +26,9 @@ var (
 // It is also THE login from here on: the session config records the local kind and the loopback
 // server it is for (--server-url / FLMNT_SERVER_URL when they name one, else the harness default),
 // so every command resolves its upstream from the login and needs no flag; and, one login at a time,
-// every hosted token is cleared, so nothing hosted can answer for this person again. The CLI's own
-// harness token is then obtained for that server (runLocalToken).
+// every hosted token is cleared, so nothing hosted can answer for this person again. It connects to
+// nothing and obtains no token (PRD §6.2): this machine's flmnt acts as its own local identity and the
+// CLI sends it no Authorization header (CD-10); the device grant it once ran is removed (CL-2).
 func runLocalLogin(cmd *cobra.Command) error {
 	serverURL := firstNonEmpty(flagString(cmd, "server-url"), env.Get("SERVER_URL"), defaultLocalURL)
 	if !httpx.IsLoopback(serverURL) {
@@ -55,7 +56,7 @@ func runLocalLogin(cmd *cobra.Command) error {
 	if origins := auth.OriginsOf(cleared); len(origins) > 0 {
 		fmt.Fprintf(out, "The hosted login was cleared (%s): one login at a time.\n", joinComma(origins))
 	}
-	return runLocalToken(cmd, id, session, flagString(cmd, "admin-url"))
+	return nil
 }
 
 // recordedOrDerivedIdentity is the identity the machine already holds, or — on the first local login
@@ -87,60 +88,6 @@ func recordedOrDerivedIdentity(renew bool) (identity.Identity, error) {
 		return identity.Identity{}, fmt.Errorf("recording the local login: %w", err)
 	}
 	return id, nil
-}
-
-// runLocalToken obtains the CLI's OWN credential from the local flmnt once the login is recorded: the
-// device grant as `flmnt-cli`, with the CLI approving its own user code over the broker's loopback
-// admin listener for the identity it just recorded — nobody is sent to a browser (QRM-ADR-015). The
-// token lands under the session's server URL as any login's does, and the session records the OAuth
-// endpoints refresh and logout need. The step is skipped, with the reason, when the server advertises
-// no device grant; the local login itself stands either way.
-func runLocalToken(cmd *cobra.Command, id identity.Identity, session auth.CLIConfig, adminURL string) error {
-	out := cmd.OutOrStdout()
-	skip := func(reason string) error {
-		fmt.Fprintf(out, "Token step skipped: %s\n", reason)
-		return nil
-	}
-	serverURL := session.ServerURL
-	doc, err := loginDiscover(serverURL)
-	if err != nil {
-		return skip(fmt.Sprintf("OAuth discovery at %s failed: %v", serverURL, err))
-	}
-	if doc.DeviceAuthorizationEndpoint == "" || doc.TokenEndpoint == "" {
-		return skip(fmt.Sprintf("%s advertises no device_authorization_endpoint/token_endpoint", serverURL))
-	}
-	if _, err := obtainLocalToken(id, serverURL, adminURL, doc); err != nil {
-		return err
-	}
-	session.AuthURL = doc.AuthorizationEndpoint
-	session.TokenURL = doc.TokenEndpoint
-	session.ClientID = cliTool
-	session.RevocationEndpoint = doc.RevocationEndpoint
-	_ = loginSaveConfig(session)
-	fmt.Fprintf(out, "Local token stored in %s for %s.\n", auth.StorageDescription(), serverURL)
-	return nil
-}
-
-// obtainLocalToken is the CLI's own harness credential, minted from the identity: the device grant as
-// `flmnt-cli`, self-approved over the loopback admin listener, stored under the server URL. A session
-// artifact (QRM-ADR-016 §5f): `login --local` mints it, and so does any command that finds none in the
-// keychain after a hosted login swept it — the identity is what persists, the token is re-obtained.
-func obtainLocalToken(id identity.Identity, serverURL, adminURL string, doc oauthDiscovery) (auth.TokenSet, error) {
-	tokens, err := loginRunDeviceFlow(auth.DeviceConfig{
-		DeviceURL: doc.DeviceAuthorizationEndpoint,
-		TokenURL:  doc.TokenEndpoint,
-		ClientID:  cliTool,
-		Scope:     "openid email profile",
-	}, func(d auth.DeviceAuthResponse) error {
-		return localAdminApprove(adminURL, d.UserCode, id.Sub, id.ClientID(cliTool))
-	}, nil, nil)
-	if err != nil {
-		return auth.TokenSet{}, fmt.Errorf("obtaining the local token: %w", err)
-	}
-	if err := loginStoreToken(serverURL, tokens); err != nil {
-		return auth.TokenSet{}, fmt.Errorf("storing token: %w", err)
-	}
-	return tokens, nil
 }
 
 // localSession is the config a local login records. Nothing hosted carries over: no OAuth endpoints,

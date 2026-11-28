@@ -2,13 +2,14 @@ package cmd
 
 import (
 	"bytes"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
-	"github.com/mmmnt/flmnt-cli/internal/auth"
-	"github.com/mmmnt/flmnt-cli/internal/identity"
-	"github.com/mmmnt/flmnt-cli/internal/sync"
+	"github.com/mmmnt/flmnt-cli/v2/internal/auth"
+	"github.com/mmmnt/flmnt-cli/v2/internal/identity"
+	"github.com/mmmnt/flmnt-cli/v2/internal/sync"
 )
 
 func TestSyncCommandsAreRegisteredWithExpectedFlags(t *testing.T) {
@@ -53,14 +54,21 @@ func TestResolveRemoteServerURLPrefersRemoteURLFlag(t *testing.T) {
 }
 
 /*
-sync's local side ran the checkout's headers-helper (quorum's scripts/mcp-auth-header.sh) for its
+sync's local side is this machine's flmnt, which acts as its own local identity: it is sent no
 
-	bearer and took the workspace from the X-Workspace-Id it printed. The script is gone: the local
-	bearer is the keychain token `flmnt login --local` stores under the local server URL, and the
-	workspace is --local-workspace, default "quorum".
+	Authorization header (CD-10), and there is no local token to read or mint (CL-2), so neither an
+	empty keychain nor a missing identity stops it.
 */
-func TestResolveLocalEndpointAuthenticatesFromTheKeychain(t *testing.T) {
-	stubKeychain(t, freshJWT(t, "local-login"), nil)
+func TestResolveLocalEndpointSendsNoAuthorizationHeader(t *testing.T) {
+	stubKeychain(t, freshJWT(t, "a-token-left-from-before"), nil)
+	stubLocalIdentity(t, identity.Identity{}, identity.ErrNotFound)
+	var seenAuth string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seenAuth = r.Header.Get("Authorization")
+		_, _ = w.Write([]byte(`{"data":{}}`))
+	}))
+	t.Cleanup(srv.Close)
+	t.Setenv("FILAMENT_GRAPHQL_ENDPOINT", srv.URL)
 
 	ep, err := resolveLocalEndpoint(syncPushCmd)
 	if err != nil {
@@ -69,66 +77,11 @@ func TestResolveLocalEndpointAuthenticatesFromTheKeychain(t *testing.T) {
 	if ep.Ref != defaultLocalURL || ep.Workspace != defaultLocalWorkspace {
 		t.Fatalf("defaults wrong: %s / %s", ep.Ref, ep.Workspace)
 	}
-	if ep.GQL == nil {
-		t.Fatal("expected an authenticated GraphQL client from the stored local token")
-	}
-}
-
-/* No stored token and no local identity: refused with the login that records one, nothing substituted. */
-func TestResolveLocalEndpointRefusesWithoutALocalLogin(t *testing.T) {
-	stubKeychain(t, "", auth.ErrNotFound)
-	stubLocalIdentity(t, identity.Identity{}, identity.ErrNotFound)
-
-	_, err := resolveLocalEndpoint(syncPushCmd)
-	want := "not logged in to http://localhost:8000: run `flmnt login --local --server-url http://localhost:8000`"
-	if err == nil || err.Error() != want {
-		t.Fatalf("got %v, want %q", err, want)
-	}
-}
-
-/*
-No stored token but a local identity: the token is minted again from the identity on the spot — the
-
-	device grant as flmnt-cli, self-approved over the admin listener — and stored, so a hosted login's
-	sweep never leaves the local side unreachable (QRM-ADR-016 §5f).
-*/
-func TestResolveLocalEndpointMintsTheLocalTokenFromTheIdentityWhenTheKeychainIsEmpty(t *testing.T) {
-	stubKeychain(t, "", auth.ErrNotFound)
-	id := identity.Identity{Sub: testLocalSub}
-	stubLocalIdentity(t, id, nil)
-	admin := &adminFixture{approveStatus: 200, approveBody: `{"status":"approved"}`}
-	adminURL := admin.serve(t)
-	origDisc, origRun, origStore := loginDiscover, loginRunDeviceFlow, loginStoreToken
-	t.Cleanup(func() { loginDiscover, loginRunDeviceFlow, loginStoreToken = origDisc, origRun, origStore })
-	loginDiscover = func(string) (oauthDiscovery, error) {
-		return oauthDiscovery{TokenEndpoint: "http://localhost:4010/token", DeviceAuthorizationEndpoint: "http://localhost:4010/device_authorization"}, nil
-	}
-	loginRunDeviceFlow = func(_ auth.DeviceConfig, prompt auth.DevicePrompter, _ func() time.Time, _ func(time.Duration)) (auth.TokenSet, error) {
-		if err := prompt(auth.DeviceAuthResponse{UserCode: "LMNP-QRST"}); err != nil {
-			return auth.TokenSet{}, err
-		}
-		return auth.TokenSet{AccessToken: freshJWT(t, "local-login")}, nil
-	}
-	var storedURL string
-	loginStoreToken = func(u string, _ auth.TokenSet) error { storedURL = u; return nil }
-	_ = syncPushCmd.Flags().Set("admin-url", adminURL)
-	t.Cleanup(func() { _ = syncPushCmd.Flags().Set("admin-url", "http://127.0.0.1:4012") })
-	var out bytes.Buffer
-	syncPushCmd.SetOut(&out)
-	t.Cleanup(func() { syncPushCmd.SetOut(nil) })
-
-	ep, err := resolveLocalEndpoint(syncPushCmd)
-	if err != nil {
+	if err := ep.GQL.Query("query { __typename }", nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	if ep.GQL == nil || storedURL != defaultLocalURL {
-		t.Fatalf("the minted token must be stored under the local server URL and used; stored %q", storedURL)
-	}
-	if len(admin.approved) != 1 || admin.approved[0]["sub"] != testLocalSub || admin.approved[0]["client_id"] != id.ClientID("flmnt-cli") {
-		t.Fatalf("self-approval posted %v", admin.approved)
-	}
-	if !strings.Contains(out.String(), "Local token minted for "+testLocalSub) {
-		t.Fatalf("got %q", out.String())
+	if seenAuth != "" {
+		t.Fatalf("Authorization sent to the local side: %q", seenAuth)
 	}
 }
 

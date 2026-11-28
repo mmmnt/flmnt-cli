@@ -7,8 +7,8 @@ package brief
 import (
 	"strings"
 
-	"github.com/mmmnt/flmnt-cli/internal/apiclient"
-	"github.com/mmmnt/flmnt-cli/internal/intent"
+	"github.com/mmmnt/flmnt-cli/v2/internal/apiclient"
+	"github.com/mmmnt/flmnt-cli/v2/internal/intent"
 )
 
 // Config controls a briefing render. GQL is the authenticated router GraphQL client; ProjectID scopes

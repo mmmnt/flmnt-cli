@@ -12,7 +12,7 @@ import (
 	"io"
 	"sort"
 
-	"github.com/mmmnt/flmnt-cli/internal/apiclient"
+	"github.com/mmmnt/flmnt-cli/v2/internal/apiclient"
 )
 
 // importBatchSize bounds how many events ride in one memoryImport call. The server replays Neo4j

@@ -8,11 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mmmnt/flmnt-cli/internal/apiclient"
-	"github.com/mmmnt/flmnt-cli/internal/auth"
-	"github.com/mmmnt/flmnt-cli/internal/httpx"
-	"github.com/mmmnt/flmnt-cli/internal/localadmin"
-	"github.com/mmmnt/flmnt-cli/internal/sync"
+	"github.com/mmmnt/flmnt-cli/v2/internal/apiclient"
+	"github.com/mmmnt/flmnt-cli/v2/internal/auth"
+	"github.com/mmmnt/flmnt-cli/v2/internal/sync"
 	"github.com/spf13/cobra"
 )
 
@@ -204,7 +202,7 @@ func resolveRemoteServerURL(cmd *cobra.Command) string {
 }
 
 // resolveRemoteEndpoint resolves the OAuth-authenticated remote side from the active login,
-// refreshing the access token the same way `mcp auth-header` does, and says who the token is.
+// refreshing the access token when it is close to expiry, and says who the token is.
 func resolveRemoteEndpoint(cmd *cobra.Command) (sync.Endpoint, auth.Claims, error) {
 	serverURL := resolveRemoteServerURL(cmd)
 	if serverURL == "" {
@@ -243,54 +241,19 @@ func resolveRemoteEndpoint(cmd *cobra.Command) (sync.Endpoint, auth.Claims, erro
 	return sync.Endpoint{GQL: apiclient.New(endpoint, fresh.AccessToken), Workspace: workspace, Ref: serverURL}, claims, nil
 }
 
-// resolveLocalEndpoint resolves the local MCP side. Its bearer is the keychain token `flmnt login
-// --local` stored under the local server URL, read and refreshed exactly as the remote side's is.
-// When the keychain holds none — a hosted login sweeps every token (one login at a time) — and this
-// machine holds its local identity, the token is minted again from the identity on the spot
-// (QRM-ADR-016 §5f); a machine with no identity is refused with the login that records one.
+// resolveLocalEndpoint resolves the local side: this machine's flmnt, sent no Authorization header
+// (CD-10). It acts as its own local identity, so there is no local token to read or mint.
 func resolveLocalEndpoint(cmd *cobra.Command) (sync.Endpoint, error) {
 	url, _ := cmd.Flags().GetString("local-url")
 	if url == "" {
 		url = defaultLocalURL
-	}
-	bearer := bestEffortBearer(cmd, url)
-	if bearer == "" {
-		minted, err := mintLocalBearer(cmd, url)
-		if err != nil {
-			return sync.Endpoint{}, err
-		}
-		bearer = minted
 	}
 	workspace, _ := cmd.Flags().GetString("local-workspace")
 	endpoint := resolveGraphQLEndpointFor(cmd, url)
 	if endpoint == "" {
 		return sync.Endpoint{}, fmt.Errorf("no local GraphQL endpoint for %s", url)
 	}
-	return sync.Endpoint{GQL: apiclient.New(endpoint, strings.TrimPrefix(bearer, "Bearer ")), Workspace: workspace, Ref: url}, nil
-}
-
-func mintLocalBearer(cmd *cobra.Command, url string) (string, error) {
-	if !httpx.IsLoopback(url) {
-		return "", loginRequired(url)
-	}
-	id, err := identityLoad()
-	if err != nil {
-		return "", loginRequired(url)
-	}
-	doc, err := loginDiscover(url)
-	if err != nil {
-		return "", fmt.Errorf("no stored token for %s and its OAuth discovery failed: %w", url, err)
-	}
-	if doc.DeviceAuthorizationEndpoint == "" || doc.TokenEndpoint == "" {
-		return "", loginRequired(url)
-	}
-	adminURL, _ := cmd.Flags().GetString("admin-url")
-	tokens, err := obtainLocalToken(id, url, adminURL, doc)
-	if err != nil {
-		return "", err
-	}
-	fmt.Fprintf(cmd.OutOrStdout(), "Local token minted for %s (%s).\n", id.Sub, url)
-	return "Bearer " + tokens.AccessToken, nil
+	return sync.Endpoint{GQL: apiclient.New(endpoint, ""), Workspace: workspace, Ref: url}, nil
 }
 
 func init() {
@@ -303,7 +266,6 @@ func init() {
 		c.Flags().String("local-workspace", defaultLocalWorkspace, "Local workspace id")
 		c.Flags().String("cursor-file", "", "Path to the sync cursor file (default: ~/.flmnt/sync-cursors.json)")
 		c.Flags().String("marks-file", "", "Path to the file of records kept as local truth (default: ~/.flmnt/sync-marks.json)")
-		c.Flags().String("admin-url", localadmin.DefaultBaseURL, "the local broker's admin listener, for minting the local token when the keychain holds none")
 	}
 	syncPullCmd.Flags().String("take", "", "decide every collision the same way: local keeps your copy, cloud takes the cloud copy")
 	syncCmd.AddCommand(syncPushCmd)

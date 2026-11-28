@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mmmnt/flmnt-cli/cmd"
-	"github.com/mmmnt/flmnt-cli/internal/health"
+	"github.com/mmmnt/flmnt-cli/v2/cmd"
+	"github.com/mmmnt/flmnt-cli/v2/internal/health"
 )
 
 func TestRenderHealthLabelsLocalScopeWhenAServiceIsDown(t *testing.T) {

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mmmnt/flmnt-cli/internal/auth"
+	"github.com/mmmnt/flmnt-cli/v2/internal/auth"
 )
 
 func freshJWT(t *testing.T, sub string) string {
@@ -27,19 +27,16 @@ func stubKeychain(t *testing.T, token string, err error) {
 }
 
 /*
-brief, gate, derive, record-* and workspace authenticated from the keychain `flmnt login` filled; on
+A loopback server is this machine's flmnt, which acts as its own local identity: it is sent no
 
-	a loopback server the checkout's headers-helper was then asked first, and ran quorum's
-	scripts/mcp-auth-header.sh. That script is gone (QRM-ADR-015 §6): the harness credential is the
-	token `flmnt login --local` stores under the local server URL, read from the keychain like any
-	login's.
+	Authorization header (CD-10), even when the keychain still holds a token stored under its URL by a
+	release that ran a device grant (removed, CL-2).
 */
-func TestBestEffortBearerUsesTheKeychainForALoopbackServer(t *testing.T) {
-	token := freshJWT(t, "local-login")
-	stubKeychain(t, token, nil)
+func TestBestEffortBearerSendsNothingToALoopbackServer(t *testing.T) {
+	stubKeychain(t, freshJWT(t, "a-token-left-from-before"), nil)
 
-	if got := bestEffortBearer(briefCmd, "http://localhost:8000/mcp"); got != "Bearer "+token {
-		t.Fatalf("got %q, want the keychain token", got)
+	if got := bestEffortBearer(briefCmd, "http://localhost:8000/mcp"); got != "" {
+		t.Fatalf("got %q, want no bearer", got)
 	}
 }
 

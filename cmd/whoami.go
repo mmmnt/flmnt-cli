@@ -5,10 +5,10 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/mmmnt/flmnt-cli/internal/auth"
-	"github.com/mmmnt/flmnt-cli/internal/env"
-	"github.com/mmmnt/flmnt-cli/internal/httpx"
-	"github.com/mmmnt/flmnt-cli/internal/setup"
+	"github.com/mmmnt/flmnt-cli/v2/internal/auth"
+	"github.com/mmmnt/flmnt-cli/v2/internal/env"
+	"github.com/mmmnt/flmnt-cli/v2/internal/httpx"
+	"github.com/mmmnt/flmnt-cli/v2/internal/setup"
 	"github.com/spf13/cobra"
 )
 
@@ -20,9 +20,9 @@ var whoamiCmd = &cobra.Command{
 		"the stored OAuth login — never by which credential happens to exist, so the local identity a\n" +
 		"hosted login keeps is not what answers. Without a login, a loopback server (--server-url\n" +
 		"or FLMNT_SERVER_URL) reads as local and anything else as hosted.\n" +
-		"--json prints one object {sub,workspace,client_id?} for a headers-helper that\n" +
-		"mints a local credential as that person; --client <tool> adds the client id derived for that\n" +
-		"tool. Not logged in: nothing on stdout, the reason on stderr, exit 1.",
+		"--json prints one object {sub,workspace,client_id?} for a script; --client <tool> adds the\n" +
+		"client id derived for that tool, the handle a host names that tool by in `flmnt connection`.\n" +
+		"Not logged in: nothing on stdout, the reason on stderr, exit 1.",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		// The same resolution every other command uses, so standing in a configured repo is enough:
 		// whoami used to refuse with the server_url its own .flmnt.json was declaring.
@@ -91,10 +91,9 @@ func loginKind(cfg auth.CLIConfig, serverURL string) string {
 	}
 }
 
-// runWhoamiJSON is what a local headers-helper asks (`flmnt whoami --json --client <tool>`) to learn
-// who to mint for. A local login answers with the derived sub and the client id derived for the
-// tool; a hosted login with the stored token's sub and its registered OAuth client. Nothing on
-// stdout when there is no login: the helper then blocks.
+// runWhoamiJSON answers `flmnt whoami --json [--client <tool>]`. A local login answers with the
+// derived sub and the client id derived for the tool; a hosted login with the stored token's sub and
+// its registered OAuth client. Nothing on stdout when there is no login.
 func runWhoamiJSON(cmd *cobra.Command, cfg auth.CLIConfig, kind, serverURL string) error {
 	tool, _ := cmd.Flags().GetString("client")
 	out := map[string]string{}

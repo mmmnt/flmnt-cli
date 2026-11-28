@@ -6,7 +6,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/mmmnt/flmnt-cli/internal/httpx"
+	"github.com/mmmnt/flmnt-cli/v2/internal/httpx"
 )
 
 func RevokeRefreshToken(revokeURL, clientID, refreshToken string) error {

@@ -3,7 +3,7 @@ package cmd
 import (
 	"fmt"
 
-	"github.com/mmmnt/flmnt-cli/internal/browser"
+	"github.com/mmmnt/flmnt-cli/v2/internal/browser"
 	"github.com/spf13/cobra"
 )
 

@@ -3,7 +3,7 @@ package cmd
 import (
 	"testing"
 
-	"github.com/mmmnt/flmnt-cli/internal/auth"
+	"github.com/mmmnt/flmnt-cli/v2/internal/auth"
 )
 
 func TestLoginPrefersFreshDiscoveryOverStaleConfig(t *testing.T) {

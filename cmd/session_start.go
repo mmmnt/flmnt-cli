@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/mmmnt/flmnt-cli/internal/env"
-	"github.com/mmmnt/flmnt-cli/internal/session"
+	"github.com/mmmnt/flmnt-cli/v2/internal/env"
+	"github.com/mmmnt/flmnt-cli/v2/internal/session"
 	"github.com/spf13/cobra"
 )
 

@@ -31,7 +31,8 @@ func TestEveryCommandThatResolvesAServerURLAcceptsTheFlag(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		text := string(src)
+		// A definition is not a use: the file that defines the resolver registers no command.
+		text := strings.NewReplacer("func resolveAuthServerURL(cmd", "", "func resolveRemoteServerURL(cmd", "").Replace(string(src))
 		if !strings.Contains(text, "resolveAuthServerURL(cmd") && !strings.Contains(text, "resolveRemoteServerURL(cmd") {
 			continue
 		}

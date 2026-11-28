@@ -7,8 +7,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/mmmnt/flmnt-cli/internal/env"
-	"github.com/mmmnt/flmnt-cli/internal/gate"
+	"github.com/mmmnt/flmnt-cli/v2/internal/env"
+	"github.com/mmmnt/flmnt-cli/v2/internal/gate"
 	"github.com/spf13/cobra"
 )
 

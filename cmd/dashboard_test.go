@@ -3,7 +3,7 @@ package cmd_test
 import (
 	"testing"
 
-	"github.com/mmmnt/flmnt-cli/internal/browser"
+	"github.com/mmmnt/flmnt-cli/v2/internal/browser"
 )
 
 func TestDashboardPrefersAnExplicitURL(t *testing.T) {

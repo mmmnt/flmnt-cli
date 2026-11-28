@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/mmmnt/flmnt-cli/internal/corpus"
+	"github.com/mmmnt/flmnt-cli/v2/internal/corpus"
 	"github.com/spf13/cobra"
 )
 

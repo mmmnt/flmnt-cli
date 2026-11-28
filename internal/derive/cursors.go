@@ -2,7 +2,7 @@ package derive
 
 import (
 	"encoding/json"
-	"github.com/mmmnt/flmnt-cli/internal/home"
+	"github.com/mmmnt/flmnt-cli/v2/internal/home"
 	"os"
 	"path/filepath"
 )

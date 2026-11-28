@@ -21,7 +21,7 @@ import (
 	"time"
 
 	"github.com/99designs/keyring"
-	"github.com/mmmnt/flmnt-cli/internal/auth"
+	"github.com/mmmnt/flmnt-cli/v2/internal/auth"
 )
 
 // Namespace is the fixed UUIDv5 namespace every local sub derives under. Changing it would change

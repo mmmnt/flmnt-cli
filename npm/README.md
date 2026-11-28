@@ -18,7 +18,7 @@ Prefer a native package manager? The same CLI ships through several channels:
 brew install mmmnt/tap/flmnt                 # Homebrew (macOS/Linux)
 scoop bucket add flmnt https://github.com/mmmnt/scoop-bucket   # Scoop (Windows): add the bucket first
 scoop install flmnt
-go install github.com/mmmnt/flmnt-cli@latest # Go
+go install github.com/mmmnt/flmnt-cli/v2@latest # Go
 ```
 
 
@@ -53,7 +53,7 @@ flmnt logout --local                     # end a local session (the identity sta
 
 `login --local` derives the identity from a marker the machine already carries (macOS `IOPlatformUUID`, Linux `/etc/machine-id`, Windows `MachineGuid`) and the OS user: `sub = "local_" + UUIDv5(marker + OS user)`, and per tool `client_id = "local_" + UUIDv5(sub, tool)`. Only the digest is kept (`~/.flmnt/local-identity.json`); the same machine and user give the same sub forever, and two people or two machines never collide. No login, on either side, prints nothing on stdout, one reason on stderr, and exits 1.
 
-Every command — `brief`, `gate`, `derive`, `record-*`, `workspace`, `sync`'s local side — authenticates from the keychain token stored under the server URL it resolves: `flmnt login` stores it for a hosted flmnt, `flmnt login --local` for the harness (the device grant as `flmnt-cli`, approved by the CLI itself over the broker's loopback admin listener). A server with no stored token is refused as ``not logged in to <server>: run `flmnt login --local --server-url <server>` `` (or `flmnt login` for a hosted one); nothing is substituted. The `.mcp.json` entry `flmnt setup` writes is url-only in both environments. The GraphQL endpoint of a local server comes from `local_graphql_endpoint` in the checkout's `.flmnt.json` (`FILAMENT_GRAPHQL_ENDPOINT` overrides it); `flmnt setup` carries that field through. `flmnt health` names the environment it resolved, probes that server's `/health`, reports the local token on a loopback server, and probes Core/Engine/proxy only when `CORE_URL` / `ENGINE_URL` / `FLMNT_PROXY_PORT` are set.
+On a loopback server no command sends an Authorization header: this machine's flmnt acts as its own local identity, and `flmnt login --local` connects to nothing and obtains no token. On a hosted server every command authenticates from the keychain token `flmnt login` stored under its URL; a hosted server with no stored token is refused as ``not logged in to <server>: run `flmnt login --server-url <server>` ``, and nothing is substituted. The `.mcp.json` entry `flmnt setup` writes is url-only in both environments. The GraphQL endpoint of a local server comes from `local_graphql_endpoint` in the checkout's `.flmnt.json` (`FILAMENT_GRAPHQL_ENDPOINT` overrides it); `flmnt setup` carries that field through. `flmnt health` names the environment it resolved, probes that server's `/health`, reports the local identity on a loopback server, and probes Core/Engine/proxy only when `CORE_URL` / `ENGINE_URL` / `FLMNT_PROXY_PORT` are set.
 
 ### Which workspace a command uses
 
@@ -79,6 +79,15 @@ flmnt logout --local             # end a local session (the identity stays)
 flmnt whoami                     # show your identity and which workspace is in force here
 flmnt whoami --json [--client <tool>]   # {"sub","workspace","client_id"?} as one JSON object
 
+# Connections (the host, on this machine; loopback only, no Authorization header)
+flmnt connection invite --workspace <name|id> [--role read|write]   # mint a one-time code for one person; shown once
+flmnt connection list                                               # who is connected, by person and tool
+flmnt connection role <handle> read|write                           # change a person's role
+flmnt connection delete <handle> [--client <id>] [--yes]            # end a person, or one tool
+flmnt local parity [--workspace <name|id>]                          # the parity of the latest finished rebuild
+flmnt local progress [--workspace <name|id>]                        # how many entries it replayed
+flmnt connect --server-url <url> --code <code>                      # the guest: record a host and its code (0600) for setup
+
 # Workspaces
 flmnt workspace list             # list workspaces you own or are a member of
 flmnt workspace create <name>    # create a workspace and make it active
@@ -93,11 +102,9 @@ flmnt setup --server-url <url> --project <name|id>
                                  # --project is REQUIRED and pins THIS repo to that workspace
                                  # + .claude/commands/flmnt-* slash commands (idempotent)
 flmnt proxy                      # run the local MCP proxy (injects Authorization: Bearer)
-flmnt mcp auth-header            # print MCP auth headers as JSON for .mcp.json
 
 # Data
 flmnt sync push                  # sync local data up to the remote workspace as your cloud account; your local identity is linked to it, records keep their author
-flmnt link                       # link this machine's local identity (and its history) to the hosted account you are logged into, pushing nothing
 flmnt sync pull [--take local|cloud]   # sync remote data down to local; each record that differs in both places is a diff you decide
 
 # Memory (continuity loop + deterministic writes for hooks / CI)

@@ -1,6 +1,6 @@
 package corpus
 
-import "github.com/mmmnt/flmnt-cli/internal/apiclient"
+import "github.com/mmmnt/flmnt-cli/v2/internal/apiclient"
 
 // querySlice reads a whole stream. memorySlice with no bounds is the unbounded window, oldest-first,
 // which is what a document render needs: the order the doctrine was authored in.
