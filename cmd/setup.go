@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os/exec"
 
+	"github.com/mmmnt/flmnt-cli/internal/apiclient"
+	"github.com/mmmnt/flmnt-cli/internal/httpx"
 	"github.com/mmmnt/flmnt-cli/internal/setup"
 	"github.com/spf13/cobra"
 )
@@ -89,7 +91,13 @@ var setupCmd = &cobra.Command{
 // resolveSetupProject turns the --project argument (a workspace NAME or an id) into the id written
 // to the repo config. Falls back to treating the argument as an id when the workspace list cannot be
 // reached, so setup still works offline against a known id.
+//
+// A host's setup (a loopback --server-url) resolves it through the door's workspaceLookup on this
+// machine, with no Authorization header (CD-8, CD-10); the lookup's refusal passes through.
 func resolveSetupProject(cmd *cobra.Command, arg string) (id, name string, err error) {
+	if serverURL, _ := cmd.Flags().GetString("server-url"); httpx.IsLoopback(serverURL) {
+		return resolveSetupProjectOnThisMachine(cmd, arg)
+	}
 	client, cerr := newWorkspaceClient(cmd)
 	if cerr != nil {
 		return arg, arg, nil
@@ -99,6 +107,25 @@ func resolveSetupProject(cmd *cobra.Command, arg string) (id, name string, err e
 		return "", "", rerr
 	}
 	return id, name, nil
+}
+
+func resolveSetupProjectOnThisMachine(cmd *cobra.Command, arg string) (id, name string, err error) {
+	c, cerr := newDoorClient(cmd)
+	if cerr != nil {
+		return arg, arg, nil
+	}
+	ws, lerr := c.LookupWorkspace(arg)
+	if lerr != nil {
+		if apiclient.IsUnreachable(lerr) || isWrongAnswer(lerr) {
+			return arg, arg, nil
+		}
+		var refusal *apiclient.Refusal
+		if errors.As(lerr, &refusal) {
+			return "", "", fmt.Errorf("%s: %s; remedy: %s", refusal.Code, refusal.Detail, refusal.Remedy)
+		}
+		return "", "", lerr
+	}
+	return ws.ID, ws.Name, nil
 }
 
 func resolveGateCmd() (string, error) {
