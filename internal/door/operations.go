@@ -159,9 +159,10 @@ func (c *Client) DeleteConnection(sub, clientID, workspaceID string) (Ack, error
 	return out.DeleteConnection, err
 }
 
-// Absence is FLMNT-ADR-003 §4's absence, key for key: a read that found nothing, as data (CD-5).
+// Absence is FLMNT-ADR-003 §4's absence, key for key: a read that found nothing, as data (CD-5). Its status
+// is a word (the SDL's `status: String!`; the spec answers "not_found"), not an HTTP code.
 type Absence struct {
-	Status int    `json:"status"`
+	Status string `json:"status"`
 	Detail string `json:"detail"`
 }
 

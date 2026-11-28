@@ -208,13 +208,13 @@ func TestAcknowledgementsCarryTheirStatus(t *testing.T) {
 func TestParityAnswersTheResultOrTheAbsence(t *testing.T) {
 	c, _ := fakeDoor(t,
 		`{"data":{"parityResult":{"__typename":"ParityResult","workspace":"w","parity":{"ok":false,"differences":["graph: 2 missing"]},"at":"t"}}}`,
-		`{"data":{"parityResult":{"__typename":"Absence","status":404,"detail":"no finished rebuild"}}}`)
+		`{"data":{"parityResult":{"__typename":"Absence","status":"not_found","detail":"no finished rebuild"}}}`)
 	got, absent, err := c.ParityOf("w")
 	if err != nil || absent != nil || got.Parity.OK || got.Parity.Differences[0] != "graph: 2 missing" {
 		t.Fatalf("result: %+v %+v %v", got, absent, err)
 	}
 	got, absent, err = c.ParityOf("w")
-	if err != nil || got != nil || absent.Detail != "no finished rebuild" || absent.Status != 404 {
+	if err != nil || got != nil || absent.Detail != "no finished rebuild" || absent.Status != "not_found" {
 		t.Fatalf("absence: %+v %+v %v", got, absent, err)
 	}
 }
@@ -222,7 +222,7 @@ func TestParityAnswersTheResultOrTheAbsence(t *testing.T) {
 func TestProgressAnswersTheResultOrTheAbsence(t *testing.T) {
 	c, _ := fakeDoor(t,
 		`{"data":{"rebuildProgress":{"__typename":"RebuildProgress","workspace":"w","replayed":42,"at":"t"}}}`,
-		`{"data":{"rebuildProgress":{"__typename":"Absence","status":404,"detail":"none"}}}`)
+		`{"data":{"rebuildProgress":{"__typename":"Absence","status":"not_found","detail":"none"}}}`)
 	got, _, err := c.ProgressOf("w")
 	if err != nil || got.Replayed != 42 {
 		t.Fatalf("result: %+v %v", got, err)

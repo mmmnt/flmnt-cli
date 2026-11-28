@@ -12,7 +12,7 @@ import (
 
 const (
 	parityDiffers = `{"data":{"parityResult":{"__typename":"ParityResult","workspace":"6f9619ff-8b86-4d11-b42d-00c04fc964ff","parity":{"ok":false,"differences":["graph: entry e1 missing"]},"at":"2026-11-26T10:00:00Z"}}}`
-	parityAbsent  = `{"data":{"parityResult":{"__typename":"Absence","status":404,"detail":"no rebuild of this workspace has finished"}}}`
+	parityAbsent  = `{"data":{"parityResult":{"__typename":"Absence","status":"not_found","detail":"no rebuild of this workspace has finished"}}}`
 	progressShown = `{"data":{"rebuildProgress":{"__typename":"RebuildProgress","workspace":"6f9619ff-8b86-4d11-b42d-00c04fc964ff","replayed":128,"at":"2026-11-26T10:00:00Z"}}}`
 )
 
@@ -36,7 +36,7 @@ func TestAnAbsenceIsDataAndExitsZero(t *testing.T) {
 	}
 	out, _, err = runDoorVerb(t, "", "local", "parity", "--workspace", "lab book", "--json", "--graphql-endpoint", endpoint)
 	var v map[string]any
-	if err != nil || json.Unmarshal([]byte(out), &v) != nil || v["status"] != float64(404) || v["detail"] == "" {
+	if err != nil || json.Unmarshal([]byte(out), &v) != nil || v["status"] != "not_found" || v["detail"] == "" {
 		t.Fatalf("%v: %q", err, out)
 	}
 }
