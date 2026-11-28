@@ -145,6 +145,12 @@ func resolveProject(cmd *cobra.Command, repoDir string) string {
 		pinned = pc.ProjectID
 	}
 	resolved := resolveProjectWith(flag, pinned, func(arg string) (string, error) {
+		// The hooks resolve a name only against a hosted server: on this machine the flag is taken as
+		// given, as it was when a local server had no token to send, so a prompt hook sends nothing
+		// before it needs to.
+		if httpx.IsLoopback(resolveAuthServerURL(cmd)) {
+			return "", errNoWorkspaceClient
+		}
 		client, cerr := newWorkspaceClient(cmd)
 		if cerr != nil {
 			return "", errNoWorkspaceClient

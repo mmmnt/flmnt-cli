@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"encoding/json"
 	"fmt"
 	"time"
 
@@ -18,49 +17,6 @@ var (
 )
 
 const accessTokenRefreshThreshold = 2 * time.Minute
-
-var authHeaderCmd = &cobra.Command{
-	Use:           "auth-header",
-	Short:         "Print MCP auth headers as JSON for .mcp.json headersHelper",
-	SilenceUsage:  true,
-	SilenceErrors: false,
-	RunE:          runAuthHeader,
-}
-
-func runAuthHeader(cmd *cobra.Command, args []string) error {
-	serverURL := resolveAuthServerURL(cmd)
-	if serverURL == "" {
-		return fmt.Errorf("--server-url, FLMNT_SERVER_URL, or flmnt setup must provide a server URL")
-	}
-	tokenURL, clientID, err := resolveOAuthEndpoint(cmd, serverURL)
-	if err != nil {
-		return err
-	}
-	tokens, err := authHeaderLoadToken(serverURL)
-	if err != nil {
-		return fmt.Errorf("not logged in (run `flmnt login`): %w", err)
-	}
-	fresh, refreshed, err := auth.EnsureFreshAccessToken(tokens, tokenURL, clientID, accessTokenRefreshThreshold, time.Now())
-	if err != nil {
-		return err
-	}
-	if refreshed {
-		if err := authHeaderStoreToken(serverURL, fresh); err != nil {
-			return fmt.Errorf("storing refreshed token: %w", err)
-		}
-	}
-
-	headers := map[string]string{"Authorization": "Bearer " + fresh.AccessToken}
-	if wsID := resolveActiveWorkspace(cmd); wsID != "" {
-		headers["X-Workspace-Id"] = wsID
-	}
-	out, err := json.Marshal(headers)
-	if err != nil {
-		return err
-	}
-	fmt.Fprintln(cmd.OutOrStdout(), string(out))
-	return nil
-}
 
 // resolveAuthServerURL is the upstream every command talks to: an explicit --server-url, then
 // FLMNT_SERVER_URL, then THE LOGIN. The CLI holds one login at a time and records which server it
@@ -135,12 +91,4 @@ func discoverTokenEndpoint(serverURL string) (string, error) {
 		return "", fmt.Errorf("discovery doc has no token_endpoint")
 	}
 	return doc.TokenEndpoint, nil
-}
-
-func init() {
-	authHeaderCmd.Flags().String("server-url", "", "flmnt MCP server URL")
-	authHeaderCmd.Flags().String("token-url", "", "OAuth2 token endpoint (default: from MCP discovery)")
-	authHeaderCmd.Flags().String("client-id", "", "OAuth2 client ID")
-	authHeaderCmd.Flags().String("workspace", "", "Workspace id (default: active workspace from `flmnt workspace use`)")
-	mcpCmd.AddCommand(authHeaderCmd)
 }

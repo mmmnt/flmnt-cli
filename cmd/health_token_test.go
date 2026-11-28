@@ -1,34 +1,29 @@
 package cmd
 
 import (
-	"strings"
 	"testing"
 
-	"github.com/mmmnt/flmnt-cli/internal/auth"
+	"github.com/mmmnt/flmnt-cli/internal/identity"
 )
 
 /*
-A missing harness credential is the one failure a hook cannot show — brief and derive stay quiet by
+A missing local identity is the one failure a hook cannot show: brief and derive stay quiet by
 
-	contract. health is where it is surfaced: on a loopback server it reports the token `flmnt login
-	--local` stored, with who it is for, or that there is none and the login that stores one. It used
-	to run the checkout's headers-helper here; that script is retired (QRM-ADR-015 §6).
+	contract. health is where it is surfaced on a loopback server, where the CLI sends no token (CD-10)
+	and this machine's flmnt acts as the identity `flmnt login --local` records.
 */
-func TestHealthReportsTheStoredLocalTokenOnALoopbackServer(t *testing.T) {
-	stubKeychain(t, idToken(t, `{"sub":"local_a478d4c8","email":"mike@flmnt.ai","exp":4102444800}`), nil)
-
-	r := localTokenResult(healthCmd, "http://localhost:8000/mcp")
-	if !r.OK || r.Service != "token" || !strings.Contains(r.Message, "mike@flmnt.ai") {
-		t.Fatalf("got %+v, want ok with who the token is for", r)
+func TestHealthReportsTheLocalIdentityOnALoopbackServer(t *testing.T) {
+	stubLocalIdentity(t, identity.Identity{Sub: testLocalSub}, nil)
+	r := localIdentityResult()
+	if !r.OK || r.Service != "identity" || r.Message != testLocalSub {
+		t.Fatalf("got %+v", r)
 	}
 }
 
-func TestHealthNamesTheLocalLoginWhenNoTokenIsStored(t *testing.T) {
-	stubKeychain(t, "", auth.ErrNotFound)
-
-	r := localTokenResult(healthCmd, "http://localhost:8000/mcp")
-	want := "not logged in to http://localhost:8000/mcp: run `flmnt login --local --server-url http://localhost:8000/mcp`"
-	if r.OK || r.Message != want {
-		t.Fatalf("got %+v, want down with %q", r, want)
+func TestHealthNamesTheLocalLoginWhenThereIsNoIdentity(t *testing.T) {
+	stubLocalIdentity(t, identity.Identity{}, identity.ErrNotFound)
+	r := localIdentityResult()
+	if r.OK || r.Message != "no local identity: run `flmnt login --local`" {
+		t.Fatalf("got %+v", r)
 	}
 }

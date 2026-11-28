@@ -4,9 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"strings"
 
-	"github.com/mmmnt/flmnt-cli/internal/auth"
 	"github.com/mmmnt/flmnt-cli/internal/env"
 	"github.com/mmmnt/flmnt-cli/internal/health"
 	"github.com/mmmnt/flmnt-cli/internal/httpx"
@@ -19,7 +17,7 @@ var healthCmd = &cobra.Command{
 	Long: "Probes /health on the configured server — the local harness when the server URL is loopback,\n" +
 		"the hosted MCP otherwise — and says which environment that is. CORE_URL, ENGINE_URL and\n" +
 		"FLMNT_PROXY_PORT add probes for the older host-port local stack only when they are set. On a\n" +
-		"local server the stored local token is reported too: who it is for, or that there is none.",
+		"local server the local identity is reported too: its sub, or that there is none.",
 	Run: func(cmd *cobra.Command, args []string) {
 		serverURL := resolveAuthServerURL(cmd)
 		cfg := health.Config{
@@ -32,7 +30,7 @@ var healthCmd = &cobra.Command{
 		}
 		results := health.Check(cfg)
 		if httpx.IsLoopback(serverURL) {
-			results = append(results, localTokenResult(cmd, serverURL))
+			results = append(results, localIdentityResult())
 		}
 		out := cmd.OutOrStdout()
 		fmt.Fprintln(out, HealthEnvironmentLine(serverURL))
@@ -54,19 +52,15 @@ func HealthEnvironmentLine(serverURL string) string {
 	}
 }
 
-// localTokenResult reports the harness credential: the token `flmnt login --local` stored under the
-// server URL. The hooks that use it stay quiet by contract, so an absent token would otherwise
-// surface nowhere; this is where it does, with the login that fills it.
-func localTokenResult(cmd *cobra.Command, serverURL string) health.Result {
-	bearer := bestEffortBearer(cmd, serverURL)
-	if bearer == "" {
-		return health.Result{Service: "token", OK: false, Message: loginRequired(serverURL).Error()}
+// localIdentityResult reports the local identity on a local server: this machine's flmnt acts as it,
+// and the CLI sends no token (CD-10), so the identity `flmnt login --local` records is what a local
+// session stands on. The hooks stay quiet by contract, so its absence would otherwise surface nowhere.
+func localIdentityResult() health.Result {
+	id, err := identityLoad()
+	if err != nil || id.Sub == "" {
+		return health.Result{Service: "identity", OK: false, Message: "no local identity: run `flmnt login --local`"}
 	}
-	actor := "present"
-	if claims, err := auth.DecodeUnverified(strings.TrimPrefix(bearer, "Bearer ")); err == nil {
-		actor = "present for " + identityOf(claims)
-	}
-	return health.Result{Service: "token", OK: true, Message: actor}
+	return health.Result{Service: "identity", OK: true, Message: id.Sub}
 }
 
 func RenderHealth(w io.Writer, results []health.Result) bool {
@@ -74,7 +68,7 @@ func RenderHealth(w io.Writer, results []health.Result) bool {
 	for _, r := range results {
 		if !r.OK {
 			allOK = false
-			localDown = localDown || (r.Service != "mcp" && r.Service != "token")
+			localDown = localDown || (r.Service != "mcp" && r.Service != "identity")
 		}
 	}
 	if localDown {
@@ -82,7 +76,7 @@ func RenderHealth(w io.Writer, results []health.Result) bool {
 	}
 	for _, r := range results {
 		status := "ok"
-		if r.Service == "token" && r.OK {
+		if r.Service == "identity" && r.OK {
 			status = "ok — " + r.Message
 		}
 		if !r.OK {
