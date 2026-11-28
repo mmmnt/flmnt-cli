@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/mmmnt/flmnt-cli/internal/door"
+	"github.com/mmmnt/flmnt-cli/v2/internal/door"
 	"github.com/spf13/cobra"
 )
 

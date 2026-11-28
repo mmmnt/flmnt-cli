@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/mmmnt/flmnt-cli/internal/apiclient"
-	"github.com/mmmnt/flmnt-cli/internal/auth"
-	"github.com/mmmnt/flmnt-cli/internal/door"
-	"github.com/mmmnt/flmnt-cli/internal/env"
-	"github.com/mmmnt/flmnt-cli/internal/setup"
+	"github.com/mmmnt/flmnt-cli/v2/internal/apiclient"
+	"github.com/mmmnt/flmnt-cli/v2/internal/auth"
+	"github.com/mmmnt/flmnt-cli/v2/internal/door"
+	"github.com/mmmnt/flmnt-cli/v2/internal/env"
+	"github.com/mmmnt/flmnt-cli/v2/internal/setup"
 	"github.com/spf13/cobra"
 )
 

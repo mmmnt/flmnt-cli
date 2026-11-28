@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mmmnt/flmnt-cli/internal/auth"
-	"github.com/mmmnt/flmnt-cli/internal/identity"
+	"github.com/mmmnt/flmnt-cli/v2/internal/auth"
+	"github.com/mmmnt/flmnt-cli/v2/internal/identity"
 )
 
 // runLogin runs `flmnt login`; the caller stubs the seams (stubLoginSeams) first, since a login wipes

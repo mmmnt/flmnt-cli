@@ -5,8 +5,8 @@ import (
 	"os"
 	"os/exec"
 
-	"github.com/mmmnt/flmnt-cli/internal/harness"
-	"github.com/mmmnt/flmnt-cli/internal/setup"
+	"github.com/mmmnt/flmnt-cli/v2/internal/harness"
+	"github.com/mmmnt/flmnt-cli/v2/internal/setup"
 	"github.com/spf13/cobra"
 )
 

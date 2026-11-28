@@ -10,7 +10,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/mmmnt/flmnt-cli/internal/apiclient"
+	"github.com/mmmnt/flmnt-cli/v2/internal/apiclient"
 )
 
 type seen struct {

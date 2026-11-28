@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mmmnt/flmnt-cli/internal/auth"
-	"github.com/mmmnt/flmnt-cli/internal/identity"
+	"github.com/mmmnt/flmnt-cli/v2/internal/auth"
+	"github.com/mmmnt/flmnt-cli/v2/internal/identity"
 )
 
 func runWhoami(t *testing.T, args ...string) (stdout, stderr string, err error) {

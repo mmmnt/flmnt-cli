@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/mmmnt/flmnt-cli/internal/httpx"
+	"github.com/mmmnt/flmnt-cli/v2/internal/httpx"
 )
 
 func MapWorkspaceError(err error) error {

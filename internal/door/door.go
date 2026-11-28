@@ -12,8 +12,8 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/mmmnt/flmnt-cli/internal/apiclient"
-	"github.com/mmmnt/flmnt-cli/internal/httpx"
+	"github.com/mmmnt/flmnt-cli/v2/internal/apiclient"
+	"github.com/mmmnt/flmnt-cli/v2/internal/httpx"
 )
 
 // DefaultEndpoint is where the composition publishes the router (FLMNT-SCAF-24: 127.0.0.1:4000).

@@ -6,7 +6,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/mmmnt/flmnt-cli/internal/env"
+	"github.com/mmmnt/flmnt-cli/v2/internal/env"
 )
 
 // localDashboard is where the dashboard runs in a local stack — the fallback when the environment

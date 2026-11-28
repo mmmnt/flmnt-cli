@@ -38,7 +38,7 @@ npm install -g @mmmnt/flmnt
 ### Go
 
 ```sh
-go install github.com/mmmnt/flmnt-cli@latest
+go install github.com/mmmnt/flmnt-cli/v2@latest
 ```
 
 ### Binaries

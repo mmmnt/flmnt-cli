@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/mmmnt/flmnt-cli/internal/setup"
+	"github.com/mmmnt/flmnt-cli/v2/internal/setup"
 )
 
 func TestSetupWritesMCPJSON(t *testing.T) {

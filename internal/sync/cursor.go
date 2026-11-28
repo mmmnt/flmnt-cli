@@ -3,7 +3,7 @@ package sync
 import (
 	"encoding/json"
 	"errors"
-	"github.com/mmmnt/flmnt-cli/internal/home"
+	"github.com/mmmnt/flmnt-cli/v2/internal/home"
 	"io/fs"
 	"os"
 	"path/filepath"

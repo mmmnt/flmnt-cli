@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mmmnt/flmnt-cli/internal/httpx"
+	"github.com/mmmnt/flmnt-cli/v2/internal/httpx"
 )
 
 type DeviceConfig struct {

@@ -9,8 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/mmmnt/flmnt-cli/internal/connect"
-	"github.com/mmmnt/flmnt-cli/internal/identity"
+	"github.com/mmmnt/flmnt-cli/v2/internal/connect"
+	"github.com/mmmnt/flmnt-cli/v2/internal/identity"
 )
 
 func withIdentity(t *testing.T, id identity.Identity, err error) {

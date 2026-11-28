@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/mmmnt/flmnt-cli/internal/record"
+	"github.com/mmmnt/flmnt-cli/v2/internal/record"
 	"github.com/spf13/cobra"
 )
 

@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/mmmnt/flmnt-cli/internal/apiclient"
+	"github.com/mmmnt/flmnt-cli/v2/internal/apiclient"
 )
 
 func TestFetchReadsTheWholeStreamOldestFirst(t *testing.T) {

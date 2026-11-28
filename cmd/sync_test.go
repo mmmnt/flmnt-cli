@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mmmnt/flmnt-cli/internal/auth"
-	"github.com/mmmnt/flmnt-cli/internal/identity"
-	"github.com/mmmnt/flmnt-cli/internal/sync"
+	"github.com/mmmnt/flmnt-cli/v2/internal/auth"
+	"github.com/mmmnt/flmnt-cli/v2/internal/identity"
+	"github.com/mmmnt/flmnt-cli/v2/internal/sync"
 )
 
 func TestSyncCommandsAreRegisteredWithExpectedFlags(t *testing.T) {

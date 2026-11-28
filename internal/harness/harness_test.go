@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mmmnt/flmnt-cli/internal/setup"
+	"github.com/mmmnt/flmnt-cli/v2/internal/setup"
 )
 
 func TestVolumesPathDefaultsToDotFlmntVolumes(t *testing.T) {

@@ -18,7 +18,7 @@ Prefer a native package manager? The same CLI ships through several channels:
 brew install mmmnt/tap/flmnt                 # Homebrew (macOS/Linux)
 scoop bucket add flmnt https://github.com/mmmnt/scoop-bucket   # Scoop (Windows): add the bucket first
 scoop install flmnt
-go install github.com/mmmnt/flmnt-cli@latest # Go
+go install github.com/mmmnt/flmnt-cli/v2@latest # Go
 ```
 
 

@@ -1,4 +1,4 @@
-module github.com/mmmnt/flmnt-cli
+module github.com/mmmnt/flmnt-cli/v2
 
 go 1.26.3
 

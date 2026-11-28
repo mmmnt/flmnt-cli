@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/mmmnt/flmnt-cli/internal/intent"
+	"github.com/mmmnt/flmnt-cli/v2/internal/intent"
 )
 
 // intentReportOpeners caps the gap list: the tail is a long thin distribution of ordinary sentence

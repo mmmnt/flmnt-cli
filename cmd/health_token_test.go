@@ -3,7 +3,7 @@ package cmd
 import (
 	"testing"
 
-	"github.com/mmmnt/flmnt-cli/internal/identity"
+	"github.com/mmmnt/flmnt-cli/v2/internal/identity"
 )
 
 /*

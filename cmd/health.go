@@ -5,9 +5,9 @@ import (
 	"io"
 	"os"
 
-	"github.com/mmmnt/flmnt-cli/internal/env"
-	"github.com/mmmnt/flmnt-cli/internal/health"
-	"github.com/mmmnt/flmnt-cli/internal/httpx"
+	"github.com/mmmnt/flmnt-cli/v2/internal/env"
+	"github.com/mmmnt/flmnt-cli/v2/internal/health"
+	"github.com/mmmnt/flmnt-cli/v2/internal/httpx"
 	"github.com/spf13/cobra"
 )
 

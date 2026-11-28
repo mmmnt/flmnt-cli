@@ -12,7 +12,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/mmmnt/flmnt-cli/internal/home"
+	"github.com/mmmnt/flmnt-cli/v2/internal/home"
 )
 
 // FileName is the file under the CLI's directory (~/.flmnt).

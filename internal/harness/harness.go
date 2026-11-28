@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/mmmnt/flmnt-cli/internal/home"
-	"github.com/mmmnt/flmnt-cli/internal/setup"
+	"github.com/mmmnt/flmnt-cli/v2/internal/home"
+	"github.com/mmmnt/flmnt-cli/v2/internal/setup"
 )
 
 // VolumesPath is where every store keeps its data: the checkout's volumes_path, a leading ~ read as

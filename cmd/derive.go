@@ -7,7 +7,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/mmmnt/flmnt-cli/internal/derive"
+	"github.com/mmmnt/flmnt-cli/v2/internal/derive"
 	"github.com/spf13/cobra"
 )
 

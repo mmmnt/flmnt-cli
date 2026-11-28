@@ -7,7 +7,7 @@ import (
 	"net/url"
 	"testing"
 
-	"github.com/mmmnt/flmnt-cli/internal/auth"
+	"github.com/mmmnt/flmnt-cli/v2/internal/auth"
 )
 
 func TestPKCEFlowExchangesCode(t *testing.T) {

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mmmnt/flmnt-cli/internal/intent"
+	"github.com/mmmnt/flmnt-cli/v2/internal/intent"
 )
 
 /*

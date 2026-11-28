@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/99designs/keyring"
-	"github.com/mmmnt/flmnt-cli/internal/identity"
+	"github.com/mmmnt/flmnt-cli/v2/internal/identity"
 )
 
 const testLocalSub = "local_34f68591-fdb4-5336-aa6a-d772cca9bd8a"

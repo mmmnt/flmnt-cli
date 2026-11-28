@@ -3,8 +3,8 @@ package cmd
 import (
 	"fmt"
 
-	"github.com/mmmnt/flmnt-cli/internal/apiclient"
-	"github.com/mmmnt/flmnt-cli/internal/connect"
+	"github.com/mmmnt/flmnt-cli/v2/internal/apiclient"
+	"github.com/mmmnt/flmnt-cli/v2/internal/connect"
 	"github.com/spf13/cobra"
 )
 
