@@ -1,0 +1,137 @@
+# FLMNT-SPEC-SRV-005's committed SDL, vendored from mmmnt/flmnt cqrs/integration at b0a47d5f2c4ef97a8b41f9d27637a0a84ba4c327
+# (crates/flmnt-core/src/features/subgraph/subgraph.graphql, last changed in 416b415f). Refresh it with that path at a newer commit.
+"""
+FLMNT-ADR-003 §4's absence, key for key: a read that found nothing, as data.
+"""
+type Absence {
+	status: String!
+	detail: String!
+}
+
+"""
+An acknowledgement that mints nothing: its status alone.
+"""
+type Acknowledgement {
+	status: Int!
+}
+
+"""
+A connection's acknowledgement: its status, its id and its credential, given out once.
+"""
+type ConnectionAnswer {
+	status: Int!
+	connectionId: ID!
+	token: String!
+}
+
+type ConnectionsList {
+	people: [Person!]!
+}
+
+"""
+An invite's acknowledgement: its status, its id, and its code under 201 only.
+"""
+type InviteAnswer {
+	status: Int!
+	inviteId: ID!
+	code: String
+}
+
+type Mutation {
+	"""
+	Mint an invite's one-time code (FLMNT-SPEC-PRV-002). A keyed repeat answers 200 with the first invite's id and
+	no code (HELD-70b; CD-11 cdd2494e).
+	"""
+	createInvite(workspace: ID!, role: String, idempotencyKey: String): InviteAnswer!
+	"""
+	Change a person's role (FLMNT-SPEC-PRV-003).
+	"""
+	changeRole(sub: ID!, role: String!, workspace: ID): Acknowledgement!
+	"""
+	End a person: their invite, its code and every connection under it (FLMNT-SPEC-PRV-004).
+	"""
+	deleteInvite(sub: ID!, workspace: ID): Acknowledgement!
+	"""
+	Open a tool's connection with the code (FLMNT-SPEC-PRV-005): the one command issued with no connection, its
+	body's sub and client id its actor (HELD-90).
+	"""
+	openConnection(code: String!, sub: ID, clientId: ID!): ConnectionAnswer!
+	"""
+	End one tool's connection (FLMNT-SPEC-PRV-006).
+	"""
+	deleteConnection(sub: ID!, clientId: ID!, workspace: ID): Acknowledgement!
+}
+
+type Parity {
+	ok: Boolean!
+	differences: [String!]!
+}
+
+union ParityAnswer = ParityResult | Absence
+
+type ParityResult {
+	workspace: ID!
+	parity: Parity!
+	at: String!
+}
+
+type Person {
+	sub: ID
+	inviteId: ID!
+	workspace: ID!
+	role: String!
+	tools: [Tool!]!
+}
+
+union ProgressAnswer = RebuildProgress | Absence
+
+type Query {
+	"""
+	The parity of the workspace's latest finished rebuild (FLMNT-SPEC-PRJ-006), or its absence.
+	"""
+	parityResult(workspace: ID!): ParityAnswer!
+	"""
+	How many entries the workspace's latest finished rebuild replayed (FLMNT-SPEC-PRJ-005), or its absence.
+	"""
+	rebuildProgress(workspace: ID!): ProgressAnswer!
+	"""
+	The live workspace a name or an id resolves to (FLMNT-SPEC-WSP-005; CD-8).
+	"""
+	workspaceLookup(workspace: String!): WorkspaceLookup!
+	"""
+	Who is connected, grouped by person (FLMNT-SPEC-PRV-007; CD-8).
+	"""
+	listConnections: ConnectionsList!
+}
+
+type RebuildProgress {
+	workspace: ID!
+	replayed: Int!
+	at: String!
+}
+
+type Tool {
+	clientId: ID!
+	connectionId: ID!
+	openedAt: String!
+}
+
+type WorkspaceLookup {
+	id: ID!
+	name: String!
+	by: String!
+	at: String!
+}
+
+"""
+Directs the executor to include this field or fragment only when the `if` argument is true.
+"""
+directive @include(if: Boolean!) on FIELD | FRAGMENT_SPREAD | INLINE_FRAGMENT
+"""
+Directs the executor to skip this field or fragment when the `if` argument is true.
+"""
+directive @skip(if: Boolean!) on FIELD | FRAGMENT_SPREAD | INLINE_FRAGMENT
+extend schema @link(
+	url: "https://specs.apollo.dev/federation/v2.5",
+	import: ["@key", "@tag", "@shareable", "@inaccessible", "@override", "@external", "@provides", "@requires", "@composeDirective", "@interfaceObject", "@requiresScopes"]
+)
