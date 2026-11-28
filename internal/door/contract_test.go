@@ -2,8 +2,10 @@ package door
 
 import (
 	"os"
+	"reflect"
 	"regexp"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/vektah/gqlparser/v2"
@@ -97,4 +99,70 @@ func TestEveryOperationTheSDLExportsIsSentOrNamedAsNotSentFromHere(t *testing.T)
 			t.Errorf("%s is named as not sent from here, but the SDL no longer exports it", op)
 		}
 	}
+}
+
+// The Go answer types are held to the SDL's field types too: a hand-written fixture agreeing with a wrong Go type
+// proves nothing (an Absence's status was once an int, where the SDL says String and the door answers
+// "not_found"). Each Go type is paired with the SDL type it decodes; every json field must exist there with a
+// matching scalar.
+func TestEveryAnswerTypeDecodesTheSDLsFieldTypes(t *testing.T) {
+	schema := loadSDL(t)
+	pairs := map[string]any{
+		"WorkspaceLookup": Workspace{},
+		"InviteAnswer":    Invite{},
+		"Person":          Person{},
+		"Tool":            Tool{},
+		"ConnectionsList": Connections{},
+		"Acknowledgement": Ack{},
+		"Absence":         Absence{},
+		"Parity":          Parity{},
+		"ParityResult":    ParityResult{},
+		"RebuildProgress": RebuildProgress{},
+	}
+	for sdlName, value := range pairs {
+		def := schema.Types[sdlName]
+		if def == nil {
+			t.Errorf("the SDL has no type %s", sdlName)
+			continue
+		}
+		rt := reflect.TypeOf(value)
+		for i := 0; i < rt.NumField(); i++ {
+			f := rt.Field(i)
+			name := strings.Split(f.Tag.Get("json"), ",")[0]
+			field := def.Fields.ForName(name)
+			if field == nil {
+				t.Errorf("%s.%s: the SDL's %s has no field %q", rt.Name(), f.Name, sdlName, name)
+				continue
+			}
+			if msg := matches(field.Type, f.Type); msg != "" {
+				t.Errorf("%s.%s (%s): %s", rt.Name(), f.Name, field.Type.String(), msg)
+			}
+		}
+	}
+}
+
+func matches(sdl *ast.Type, go_ reflect.Type) string {
+	if go_.Kind() == reflect.Pointer {
+		if sdl.NonNull {
+			return "a pointer for a non-null field"
+		}
+		go_ = go_.Elem()
+	}
+	if sdl.Elem != nil {
+		if go_.Kind() != reflect.Slice {
+			return "a list in the SDL, " + go_.Kind().String() + " in Go"
+		}
+		return matches(sdl.Elem, go_.Elem())
+	}
+	want := map[string]reflect.Kind{"String": reflect.String, "ID": reflect.String, "Int": reflect.Int, "Boolean": reflect.Bool}
+	if k, scalar := want[sdl.NamedType]; scalar {
+		if go_.Kind() != k {
+			return "the SDL's " + sdl.NamedType + " is " + go_.Kind().String() + " in Go"
+		}
+		return ""
+	}
+	if go_.Kind() != reflect.Struct {
+		return "an object in the SDL, " + go_.Kind().String() + " in Go"
+	}
+	return ""
 }
