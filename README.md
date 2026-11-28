@@ -1,6 +1,6 @@
 # flmnt
 
-The developer CLI for the [flmnt](https://flmnt.dev) event-stream memory platform — authentication, workspace management, and the MCP auth helper for connecting clients like Claude Code to a live flmnt MCP.
+The developer CLI for the [flmnt](https://flmnt.dev) event-stream memory platform — authentication, workspace management, the connections a host grants on its own machine, and the setup that points MCP clients at a live flmnt.
 
 ## Install
 
@@ -92,11 +92,8 @@ credentials come from the keychain `flmnt login` filled.
 **Identity.** A local flmnt mints credentials for a declared person, never for a default:
 
 ```sh
-flmnt login --local                           # once per machine and OS user — no input; also obtains the CLI's own local token
+flmnt login --local                           # once per machine and OS user — no input; connects to nothing and obtains no token
 flmnt login --local --new                     # mint a new local identity (new salt, new sub); the old sub stays in the history
-flmnt local approve <code>                    # approve a client's pending sign-in (claude.ai, Claude Code) for the local login
-flmnt local claim <code> --server-url <url>   # from YOUR machine: claim a code shown by a teammate's flmnt for your identity, before they approve
-flmnt link                                    # link this machine's local identity to your hosted account (needs both logins); every push does it too
 flmnt whoami --json --client flmnt-cli        # the identity as one JSON object, with the client id derived for a tool
 flmnt logout --local                          # end a local session (the identity stays)
 ```
@@ -124,19 +121,6 @@ OAuth login when a hosted one is (`client_id` is then the registered OAuth clien
 appears with `--client`. Not logged in (either kind): nothing on stdout, one reason line on stderr, exit 1. Plain
 `whoami` says `local identity <sub>` for the local login.
 
-**Signing a client in.** The local harness runs the real OAuth broker. A client that signs in to it
-(claude.ai, Claude Code) is shown a code such as `BCDF-GHJK` and the command
-`flmnt local approve BCDF-GHJK`. The command asks the broker's admin listener — a loopback-only port
-(default `http://127.0.0.1:4012`, `--admin-url`) the edge never routes, so reaching it is the proof
-that this is the machine — what the code is waiting for, shows it (`Approve Claude
-(https://claude.ai/api/mcp/auth_callback) for sub local_…? [y/N]`; `--yes` answers), and approves it
-for the local login: the sub, and the client id derived for the client's registered name (its client
-id when it has no name), so that client's writes are attributed to it. A device code (the CLI's own
-sign-in) is approved for the client id derived for `flmnt-cli`. No local login refuses before anything
-is asked; the broker's refusals (`LOCAL_APPROVAL_UNKNOWN`, `LOCAL_APPROVAL_EXPIRED`,
-`LOCAL_APPROVAL_ALREADY_APPROVED`, `LOCAL_SUB_INVALID`, `LOCAL_CLIENT_INVALID`,
-`LOCAL_ADMIN_NOT_LOOPBACK`) are surfaced verbatim.
-
 **Converging on your cloud account (QRM-ADR-016).** Nothing is ever rewritten on a record: what you
 wrote under your local identity keeps that author forever, in both stores. `flmnt sync push` carries
 the identity this machine holds (and the subs it replaced) as `identity`, and the hosted side LINKS
@@ -144,9 +128,7 @@ them to the account you are logged in to in its join table before the records la
 to act on a local author — a question, a notification, an erasure — it resolves the person at that
 moment. A teammate's `local_` records persist as written and you become their default target until
 they link. The push needs both: the hosted login (`flmnt login`) and the identity (`flmnt login --local`,
-kept through logins and logouts); when a hosted login has swept the local token, it is minted again
-from the identity on the spot. `flmnt link` writes the same rows and pushes nothing — for when you write
-to a teammate's local flmnt through a tunnel and someone else pushes the workspace. One hosted account
+kept through logins and logouts). One hosted account
 per identity, ever: a sub another account holds is refused (`LINK_SUB_TAKEN`). `flmnt sync pull`
 writes the cloud copy exactly as it is; a record that exists in both places with different content or
 author is shown as a diff of the fields that differ and you answer `l` (keep yours) or `c` (take the
@@ -155,34 +137,64 @@ anything is written. A record you keep is marked in `~/.flmnt/sync-marks.json` a
 replaces its cloud copy (`replace`, admitted for records of your own identities); the mark is then
 cleared. Counts are printed per stream: appended, skipped, overwritten, kept, replaced.
 
-**Connecting to a teammate's harness.** When the approval page belongs to someone else's flmnt (behind
-their tunnel), the host's `approve` would otherwise sign you in as the HOST. Before they approve, run
-`flmnt local claim <code> --server-url <their PUBLIC_URL>` on your machine: the CLI asks their edge
-what the code is waiting for (`GET /local/claim?code=`), confirms (`Claim Claude (…) on <url> for your
-identity local_…? [y/N]`), and posts your own identity — the sub `flmnt login --local` recorded here
-and the client id derived for the client's name — to `POST /local/claim`. Their `approve` then shows
-"for sub local_<you> (claimed from another machine)" and keeps your identity, so your writes are
-yours (QRM-ADR-016 §5a, SPEC-LOCAL-007). One claim per code; `LOCAL_CLAIM_ALREADY_MADE` and the
-other refusals are surfaced verbatim. Tell the host your code; the code is how they verify it is you.
+**Credentials.** On a loopback server no command sends an Authorization header: this machine's flmnt
+acts as its own local identity, which it holds itself, and `flmnt login --local` obtains no token.
+`brief`, `gate`, `derive`, `record-*`, `workspace` and `sync`'s local side reach it bare, and
+`flmnt health` reports the local identity there (its sub, or that `flmnt login --local` records one).
+On a hosted server every command authenticates from the keychain token `flmnt login` stored under its
+URL; a hosted server with no stored token is refused as ``not logged in to <server>: run `flmnt login
+--server-url <server>` ``, and nothing is substituted. The `.mcp.json` entry `flmnt setup` writes is
+url-only in both environments: `{"type":"http","url":"<server>"}`, no headers. When an endpoint
+answers HTTP 401 or 403, `gate`, `session-start`, `derive --hook` and `corpus --hook` still say
+`FLMNT_NOT_CONNECTED` on stderr and exit 0, naming the endpoint and the status, with the hint to sign
+in again instead of the `local_graphql_endpoint` hint every other wrong answer carries.
 
-`flmnt login --local` also obtains the CLI's own harness token once the login is recorded: when the
-session's server advertises a device grant in its OAuth discovery, the CLI runs the device grant as
-`flmnt-cli` and approves its own user code over the admin listener — nobody is sent to a browser —
-then stores the token under that server URL as any login does and records the OAuth endpoints in the
-session. Otherwise the login is recorded as before and the token step says it was skipped and why.
+### Connections on this machine (the host)
 
-**Credentials.** Every command — `brief`, `gate`, `derive`, `record-*`, `workspace`, `sync`'s local
-side — authenticates from the keychain token stored under the server URL it resolves: the one
-`flmnt login` stores for a hosted flmnt, the one `flmnt login --local` stores for the harness. There
-is no other source: a server with no stored token is refused as ``not logged in to <server>: run
-`flmnt login --local --server-url <server>` `` (or `flmnt login` for a hosted one), nothing is
-substituted, and `flmnt health` reports the local token — who it is for, or that same refusal. The
-`.mcp.json` entry `flmnt setup` writes is url-only in both environments: `{"type":"http","url":"<server>"}`,
-no headers, and the client runs the OAuth flow the MCP advertises.
-When the endpoint refuses the token with HTTP 401 or 403, `gate`, `session-start`, `derive --hook` and
-`corpus --hook` still say `FLMNT_NOT_CONNECTED` on stderr and exit 0, naming the endpoint and the status,
-with the hint to sign in again — `flmnt login --local` on a loopback endpoint, `flmnt login` elsewhere —
-instead of the `local_graphql_endpoint` hint every other wrong answer carries.
+The host invites people into one workspace and manages their connections from the CLI, through
+flmnt's door: core's GraphQL subgraph behind the router on this machine (`127.0.0.1:4000`). These
+verbs reach it on loopback only, send no Authorization header, and take `--graphql-endpoint` when the
+router is elsewhere on this machine (else `.flmnt.json`'s `local_graphql_endpoint`, else
+`http://127.0.0.1:4000/graphql`).
+
+```sh
+flmnt connection invite --workspace <name or id> [--role read|write]   # mint a code for one person (read when no role is given); the code is shown once
+flmnt connection list                                                  # who is connected: one block per person, one row per tool
+flmnt connection role <sub | invite id | connection id> read|write    # change a person's role
+flmnt connection delete <sub | invite id> [--client <client id>]      # end the person (their code and every connection), or with --client one tool
+flmnt local parity [--workspace <name or id>]                         # the parity of the workspace's latest finished rebuild
+flmnt local progress [--workspace <name or id>]                       # how many entries that rebuild replayed
+```
+
+A person is named by their sub and a tool by its client id, exactly what `flmnt whoami` prints on
+their machine; the invite id and connection id the list prints are accepted too. `--workspace` is
+resolved by name or id; `local parity` and `local progress` default to `.flmnt.json`'s `project_id`,
+then the active workspace. An invite sends one idempotency key per invocation and reuses it if the CLI
+must send again, so an invite that already landed prints "already issued" and no code. `connection
+delete` asks first on a terminal; `--yes` skips the question, and without a terminal it is refused
+unless `--yes` is given. Every verb takes `--json` for the door's answer as it is.
+
+An answer prints on stdout and exits 0; a read that finds nothing prints its detail and exits 0 too,
+since an absence is data. A refusal prints on stderr and exits 1, as the door sent it:
+
+```
+WORKSPACE_NOT_FOUND: no live workspace is named lab book
+remedy: name a live workspace
+```
+
+With `--json` a refusal is its extensions object (`code`, `detail`, `remedy`, `status`, `context`,
+`details`), still on stderr. When nothing answers, the verbs say `FLMNT_NOT_CONNECTED` and exit 1.
+
+### Connecting to another person's flmnt (the guest)
+
+```sh
+flmnt connect --server-url <the host's url> --code <code>
+```
+
+`connect` records the host's url and the code they gave you in `~/.flmnt/connections.json`, mode
+0600, for `flmnt setup` to open the connection with. It sends nothing; a machine with no local
+identity is refused `LOCAL_IDENTITY_REQUIRED` first (run `flmnt login --local`). A guest's `setup`
+reaching the host through its url is not available yet: until it is, the recorded code waits.
 
 A local server has no OAuth discovery to advertise its router, so the checkout declares it in
 `.flmnt.json` as `"local_graphql_endpoint": "http://localhost:4000/graphql"`; on a loopback server
@@ -248,8 +260,7 @@ flmnt <command> -h               # detailed help for a command
 
 # Authentication
 flmnt login                      # authenticate via OAuth2 (browser PKCE, or --device for headless); becomes THE login
-flmnt login --local              # record the local login (derived from this machine + OS user) a local flmnt mints for; becomes THE login,
-                                 # and obtains the CLI's own token from the local server (--admin-url, default http://127.0.0.1:4012)
+flmnt login --local              # record the local login (derived from this machine + OS user); becomes THE login; obtains no token
 flmnt logout                     # sign out: clear the session and every stored token; the local identity stays
 flmnt logout --local             # end only a local session
 flmnt whoami                     # show your identity (from the login; no --server-url needed) and which workspace is in force here
@@ -260,13 +271,20 @@ flmnt local up                   # start the local node: the baseline harness + 
 flmnt local down                 # stop it; every store's data stays under the volumes path
 flmnt local status               # list its services
 flmnt local compose <args...>    # any other docker compose call on the same stack (a seed job, a restart, logs)
-flmnt local approve <code> [--yes] [--admin-url <url>]   # approve a client's pending sign-in on the local broker for the local login
-flmnt local claim <code> --server-url <url> [--yes]      # claim a teammate's pending code for this machine's identity, before they approve
+flmnt local parity [--workspace <name|id>]     # the parity of the workspace's latest finished rebuild
+flmnt local progress [--workspace <name|id>]   # how many entries that rebuild replayed
+
+# Connections (the host, on this machine)
+flmnt connection invite --workspace <name|id> [--role read|write]   # mint a one-time code for one person
+flmnt connection list                                               # who is connected, by person and tool
+flmnt connection role <handle> read|write                           # change a person's role
+flmnt connection delete <handle> [--client <id>] [--yes]            # end a person, or one tool
+flmnt connect --server-url <url> --code <code>                      # the guest: record a host and its code for setup
 
 # Workspaces
 flmnt workspace list             # list workspaces you own or are a member of
 flmnt workspace create <name>    # create a workspace and make it active
-flmnt workspace use <name|id>    # set the active workspace (sent as X-Workspace-Id)
+flmnt workspace use <name|id>    # set the active workspace
 flmnt workspace rename <name|id> <new-name>       # rename a workspace you own
 flmnt workspace delete <name|id> --yes            # delete a workspace you own (refuses without --yes)
 flmnt workspace members <name|id>                 # list members of a workspace
@@ -279,13 +297,11 @@ flmnt setup --server-url <url> --project <name|id>
                                  # + .claude/commands/flmnt-* slash commands + tool permissions (idempotent)
                                  # --project is REQUIRED and pins THIS repo to that workspace
 flmnt proxy                      # run the local MCP proxy (injects Authorization: Bearer)
-flmnt mcp auth-header            # print MCP auth headers as JSON for the .mcp.json headersHelper
 
 # Data
 flmnt sync push                  # sync local data up to the remote workspace as your cloud account; your local identity is linked to it, records keep their author
-flmnt link                       # link this machine's local identity (and its history) to the hosted account you are logged into, pushing nothing
 flmnt sync pull [--take local|cloud]   # sync remote data down to local; each record that differs in both places is a diff you decide
-                                 # the local side authenticates from the token `flmnt login --local` stores, minted again from your identity when a hosted login swept it
+                                 # the local side is this machine's flmnt, sent no Authorization header
 
 # Memory (continuity loop + deterministic writes for hooks / CI)
 flmnt session-start              # SessionStart: make sure {project}::{session}::keyframe exists (session_id from the hook JSON on stdin) and print the stream_id to pass to write_keyframe/read_keyframe; FLMNT_NOT_CONNECTED on stderr, exit 0, when no flmnt answers or its endpoint answers with an error
@@ -304,7 +320,7 @@ flmnt corpus --project platform --out training   # …from another workspace you
 flmnt corpus --hook --project platform            # SessionStart: refresh silently, never fail a start (FLMNT_NOT_CONNECTED on stderr when no flmnt answers or its endpoint answers with an error)
 
 # Utilities
-flmnt health                     # probe the configured server's /health (local or hosted) and, locally, the stored local token
+flmnt health                     # probe the configured server's /health (local or hosted) and, locally, the local identity
 flmnt gate                       # UserPromptSubmit hook: keyframe-recency check on {project}::{session}::keyframe, session_id from the hook JSON on stdin; FLMNT_NOT_CONNECTED on stderr, exit 0, when no flmnt answers or its endpoint answers with an error
 flmnt dashboard                  # open the dashboard in a browser
 flmnt version                    # print the version

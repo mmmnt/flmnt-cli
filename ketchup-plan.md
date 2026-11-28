@@ -87,17 +87,23 @@ session's kind — the v1.13.0 bug stays fixed by the kind, not by deleting the 
 
 ## Bottle R — EXT-05's Phase 3 verbs against FLMNT-SPEC-SRV-005 (flmnt 3e46bc53, 19c1bf4f; CD-3 to CD-11)
 The door is core's subgraph behind the loopback router (127.0.0.1:4000, FLMNT-SCAF-24); its SDL is
-`crates/flmnt-core/src/features/subgraph/subgraph.graphql` on flmnt's `cqrs/integration`. Each verb sends one
-operation, no Authorization header (CD-10), and reads a mutation's `status` (CD-4), a read's answer or its
-`Absence` (CD-5), or a refusal's `errors[0].extensions` whole. The rulings workshop is in the draft PR; bursts
-marked [ruling] wait on its open questions (CL-1 to CL-8).
+`crates/flmnt-core/src/features/subgraph/subgraph.graphql` on flmnt's `cqrs/integration`, vendored in
+`internal/door/testdata`. Each verb sends one operation, no Authorization header (CD-10), and reads a
+mutation's `status` (CD-4), a read's answer or its `Absence` (CD-5), or a refusal's `errors[0].extensions`
+whole. Rulings: coordinator 084f832d (CL-1, CL-3, CL-4, CL-5, CL-8, as recommended); founder 3e64d791
+(CL-2 "remove them", CL-6 "needs to be built", CL-7 "wait until rank 79").
 - [x] R1: `apiclient.Query` returns a `*Refusal` carrying code, detail, remedy, status, context and details; an error with no extensions code stays a plain error [depends: none]
-- [ ] R2: a door client: endpoint from `--graphql-endpoint`, the environment, `.flmnt.json local_graphql_endpoint`, else `http://127.0.0.1:4000/graphql`; a non-loopback endpoint is refused before any call; no Authorization header [depends: R1]
-- [ ] R3: `--workspace <name or id>` resolves through `workspaceLookup`; WORKSPACE_NOT_FOUND passes through [depends: R2]
-- [ ] R4: `connection invite --workspace <w> [--role read|write]`: one idempotency key per invocation, reused on the CLI's retry; 201 prints the code once, 200 prints "already issued" (CD-11) [depends: R3, CL-3, CL-4]
-- [ ] R5: `connection list` over `listConnections` [depends: R2, CL-3]
-- [ ] R6: `connection role <sub> read|write [--workspace]` and `connection delete <sub> [--client <id>] [--workspace]`; an invite id or connection id from the list resolves to its sub (CD-8) [depends: R5, CL-3, CL-4, CL-8]
-- [ ] R7: `local parity` and `local progress [--workspace]`, the answer or the Absence [depends: R3, CL-3, CL-4, CL-5]
-- [ ] R8: `flmnt connect --server-url <url> --code <code>`: LOCAL_IDENTITY_REQUIRED before any network call [depends: CL-6]
-- [ ] R9: the contract proof of every document the verbs send [depends: CL-1]
-- [ ] Not built in this bottle: a remote guest's `setup` reaching `openConnection` (CD-3, 1a7c6dbc: the MCP relay row comes after the freeze); host `setup`'s url change (CL-7); the retirements (CL-2); export, import and `connection tunnel` (EXT-05's later rows)
+- [x] R2: the door client (`internal/door`): loopback only, refused before any call; no Authorization header; every document registered [depends: R1]
+- [x] R3: `--workspace <name or id>` resolves through `workspaceLookup`; WORKSPACE_NOT_FOUND passes through [depends: R2]
+- [x] R4: `connection invite --workspace <w> [--role read|write]`: one idempotency key per invocation, reused when a send's outcome is unknown; 201 prints the code once, 200 prints "already issued" (CD-11) [depends: R3]
+- [x] R5: `connection list` over `listConnections` [depends: R2]
+- [x] R6: `connection role <handle> read|write [--workspace]` and `connection delete <handle> [--client <id>] [--workspace] [--yes]`; an invite id or connection id resolves through the list (CD-8); delete asks on a terminal, refuses without one unless --yes (CL-8) [depends: R5]
+- [x] R7: `local parity` and `local progress [--workspace]`: the answer or the Absence (exit 0); default .flmnt.json project_id, then the active workspace, else refused (CL-5) [depends: R3]
+- [x] R8: `flmnt connect --server-url <url> --code <code>`: no network call; LOCAL_IDENTITY_REQUIRED; `{server url, code}` at 0600 in ~/.flmnt/connections.json (CL-6) [depends: none]
+- [x] R9: the contract proof: every document validates against the vendored SDL, and every exported operation is sent or named (openConnection, CD-3) (CL-1) [depends: R2]
+- [x] R10: host `setup` resolves --project through workspaceLookup on a loopback --server-url; the url is unchanged (CL-7) [depends: R3]
+- [x] R11: removed `link`, `local approve`, `local claim`, `mcp auth-header` and `login --local`'s device grant; no command sends a bearer to a loopback server (CL-2, CD-10) [depends: none]
+- [x] R12: README, npm README and help text [depends: R4-R11]
+- [x] R13: module path `/v2` for the major version; no release until the founder's word [depends: R11]
+- [ ] R14: one local end-to-end run against `cargo xtask integration composition` before the PR leaves draft (CL-1) [depends: R1-R13]
+- [ ] Not built in this bottle: a remote guest's `setup` reaching `openConnection` (CD-3, 1a7c6dbc: the MCP relay row comes after the freeze); host `setup`'s `?client=&workspace=` url (CL-7, rank 79); export, import and `connection tunnel` (EXT-05's later rows)
