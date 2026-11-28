@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"errors"
+	"os"
 	"strings"
 	"testing"
 
@@ -73,5 +74,24 @@ func TestDeleteByConnectionIDEndsThatTool(t *testing.T) {
 	v := (*got)[1].Variables
 	if v["s"] != "local_5f1c9b2e-3d4a-4b6c-8e7f-9a0b1c2d3e4f" || v["c"] != "local_7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d" || v["w"] != "6f9619ff-8b86-4d11-b42d-00c04fc964ff" {
 		t.Fatalf("variables: %+v", v)
+	}
+}
+
+/*
+Found by the end-to-end pass: a container's stdin is /dev/null, a character device, which the first check
+
+	took for a terminal, so delete asked a question nobody could answer instead of refusing. /dev/null is not
+	a terminal.
+*/
+func TestDevNullIsNotATerminal(t *testing.T) {
+	f, err := os.Open(os.DevNull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	c := &cobra.Command{}
+	c.SetIn(f)
+	if stdinIsTerminal(c) {
+		t.Fatal("/dev/null was taken for a terminal")
 	}
 }

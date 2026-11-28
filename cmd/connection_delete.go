@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	"golang.org/x/term"
 )
 
 var connectionDeleteCmd = doorCommand(&cobra.Command{
@@ -72,11 +73,7 @@ var connectionDeleteCmd = doorCommand(&cobra.Command{
 // stdinIsTerminal says whether the command reads a person at a terminal, who can answer a question.
 var stdinIsTerminal = func(cmd *cobra.Command) bool {
 	f, ok := cmd.InOrStdin().(*os.File)
-	if !ok {
-		return false
-	}
-	st, err := f.Stat()
-	return err == nil && st.Mode()&os.ModeCharDevice != 0
+	return ok && term.IsTerminal(int(f.Fd()))
 }
 
 // confirm asks the question on stdout and reads one line from stdin; only y/yes is a yes. A closed
