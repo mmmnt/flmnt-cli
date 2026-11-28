@@ -59,6 +59,7 @@ type gqlRequest struct {
 type gqlError struct {
 	Message    string `json:"message"`
 	Extensions struct {
+		refusalExtensions
 		Errors []struct {
 			Message string `json:"message"`
 		} `json:"errors"`
@@ -112,6 +113,9 @@ func (c *Client) Query(query string, variables map[string]any, out any) error {
 		return &WrongAnswerError{Endpoint: c.endpoint, StatusCode: resp.StatusCode, Body: string(raw), NotGraphQL: true, ContentType: resp.Header.Get("Content-Type")}
 	}
 	if len(envelope.Errors) > 0 {
+		if refusal := refusalFrom(envelope.Errors[0]); refusal != nil {
+			return refusal
+		}
 		return fmt.Errorf("graphql error: %s", gqlErrorMessage(envelope.Errors[0]))
 	}
 	if out == nil {
