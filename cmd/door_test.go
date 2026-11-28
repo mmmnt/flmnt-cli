@@ -1,0 +1,206 @@
+package cmd
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
+)
+
+type doorSent struct {
+	Query     string         `json:"query"`
+	Variables map[string]any `json:"variables"`
+	Auth      string         `json:"-"`
+}
+
+// fakeRouter answers each request with the next body (the last one repeats) and records what it got.
+func fakeRouter(t *testing.T, bodies ...string) (string, *[]doorSent) {
+	t.Helper()
+	var mu sync.Mutex
+	var got []doorSent
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var s doorSent
+		_ = json.NewDecoder(r.Body).Decode(&s)
+		s.Auth = r.Header.Get("Authorization")
+		mu.Lock()
+		body := bodies[min(len(got), len(bodies)-1)]
+		got = append(got, s)
+		mu.Unlock()
+		_, _ = io.WriteString(w, body)
+	}))
+	t.Cleanup(srv.Close)
+	return srv.URL + "/graphql", &got
+}
+
+func resetFlags(c *cobra.Command) {
+	c.Flags().VisitAll(func(f *pflag.Flag) {
+		if sv, ok := f.Value.(pflag.SliceValue); ok {
+			_ = sv.Replace(nil)
+		} else {
+			_ = f.Value.Set(f.DefValue)
+		}
+		f.Changed = false
+	})
+	for _, sub := range c.Commands() {
+		resetFlags(sub)
+	}
+}
+
+// runDoorVerb runs `flmnt <args>` in an empty HOME and working directory, so no checkout or login leaks in.
+func runDoorVerb(t *testing.T, stdin string, args ...string) (stdout, stderr string, err error) {
+	t.Helper()
+	t.Setenv("HOME", t.TempDir())
+	t.Chdir(t.TempDir())
+	t.Setenv("FLMNT_GRAPHQL_ENDPOINT", "")
+	t.Setenv("FILAMENT_GRAPHQL_ENDPOINT", "")
+	resetFlags(rootCmd)
+	var out, errb bytes.Buffer
+	rootCmd.SetOut(&out)
+	rootCmd.SetErr(&errb)
+	rootCmd.SetIn(strings.NewReader(stdin))
+	rootCmd.SetArgs(args)
+	err = rootCmd.Execute()
+	rootCmd.SetIn(nil)
+	return out.String(), errb.String(), err
+}
+
+const (
+	lookupLabBook = `{"data":{"workspaceLookup":{"id":"6f9619ff-8b86-4d11-b42d-00c04fc964ff","name":"lab book","by":"local_a","at":"t"}}}`
+	inviteMinted  = `{"data":{"createInvite":{"status":201,"inviteId":"47526757-130f-4f52-981c-e1ff0e4ae394","code":"QQBK4-9HFXD-Q9AA7-FWCSV"}}}`
+	inviteRepeat  = `{"data":{"createInvite":{"status":200,"inviteId":"47526757-130f-4f52-981c-e1ff0e4ae394","code":null}}}`
+	notFound      = `{"data":null,"errors":[{"message":"WORKSPACE_NOT_FOUND","extensions":{"code":"WORKSPACE_NOT_FOUND","detail":"no live workspace is named lab book","remedy":"name a live workspace, or list them with flmnt workspace list","status":404,"context":"Workspaces","details":{"workspace":"lab book"}}}]}`
+)
+
+func TestInvitePrintsTheCodeOnceAndSendsNoHeader(t *testing.T) {
+	endpoint, got := fakeRouter(t, lookupLabBook, inviteMinted)
+	out, stderr, err := runDoorVerb(t, "", "connection", "invite", "--workspace", "lab book", "--role", "write", "--graphql-endpoint", endpoint)
+	if err != nil {
+		t.Fatalf("%v: %s", err, stderr)
+	}
+	for _, want := range []string{"Invite 47526757-130f-4f52-981c-e1ff0e4ae394 for lab book, role write.", "Code: QQBK4-9HFXD-Q9AA7-FWCSV", "shown only now"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %q in:\n%s", want, out)
+		}
+	}
+	if len(*got) != 2 || !strings.Contains((*got)[0].Query, "workspaceLookup") || (*got)[1].Variables["w"] != "6f9619ff-8b86-4d11-b42d-00c04fc964ff" {
+		t.Fatalf("sent: %+v", *got)
+	}
+	for _, s := range *got {
+		if s.Auth != "" {
+			t.Fatalf("Authorization sent: %q", s.Auth)
+		}
+	}
+}
+
+func TestARepeatedInvitePrintsAlreadyIssued(t *testing.T) {
+	endpoint, _ := fakeRouter(t, lookupLabBook, inviteRepeat)
+	out, _, err := runDoorVerb(t, "", "connection", "invite", "--workspace", "lab book", "--graphql-endpoint", endpoint)
+	if err != nil || !strings.Contains(out, "already issued") || strings.Contains(out, "Code:") {
+		t.Fatalf("%v:\n%s", err, out)
+	}
+}
+
+func TestInviteJSONIsTheDoorsAnswer(t *testing.T) {
+	endpoint, _ := fakeRouter(t, lookupLabBook, inviteMinted)
+	out, _, err := runDoorVerb(t, "", "connection", "invite", "--workspace", "lab book", "--json", "--graphql-endpoint", endpoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v map[string]any
+	if err := json.Unmarshal([]byte(out), &v); err != nil || v["status"] != float64(201) || v["code"] != "QQBK4-9HFXD-Q9AA7-FWCSV" {
+		t.Fatalf("%v: %s", err, out)
+	}
+}
+
+func TestARefusalIsRenderedOnStderrWithItsRemedyAndExitsNonZero(t *testing.T) {
+	endpoint, got := fakeRouter(t, notFound)
+	out, stderr, err := runDoorVerb(t, "", "connection", "invite", "--workspace", "lab book", "--graphql-endpoint", endpoint)
+	if !errors.Is(err, errReported) {
+		t.Fatalf("expected the refusal to fail the command, got %v", err)
+	}
+	if out != "" {
+		t.Fatalf("stdout must be empty on a refusal: %q", out)
+	}
+	want := "WORKSPACE_NOT_FOUND: no live workspace is named lab book\nremedy: name a live workspace, or list them with flmnt workspace list\n"
+	if stderr != want {
+		t.Fatalf("stderr:\n%q\nwant\n%q", stderr, want)
+	}
+	if len(*got) != 1 {
+		t.Fatalf("nothing is sent after a refused lookup: %d sends", len(*got))
+	}
+}
+
+func TestARefusalUnderJSONIsItsExtensionsObject(t *testing.T) {
+	endpoint, _ := fakeRouter(t, notFound)
+	_, stderr, err := runDoorVerb(t, "", "connection", "invite", "--workspace", "lab book", "--json", "--graphql-endpoint", endpoint)
+	if !errors.Is(err, errReported) {
+		t.Fatal(err)
+	}
+	var v map[string]any
+	if err := json.Unmarshal([]byte(stderr), &v); err != nil {
+		t.Fatalf("%v: %s", err, stderr)
+	}
+	if v["code"] != "WORKSPACE_NOT_FOUND" || v["status"] != float64(404) || v["context"] != "Workspaces" || v["remedy"] == "" {
+		t.Fatalf("extensions: %+v", v)
+	}
+	if d, _ := v["details"].(map[string]any); d["workspace"] != "lab book" {
+		t.Fatalf("details: %+v", v["details"])
+	}
+}
+
+func TestADoorVerbRefusesAnEndpointOffThisMachineBeforeSendingAnything(t *testing.T) {
+	_, stderr, err := runDoorVerb(t, "", "connection", "invite", "--workspace", "lab book", "--graphql-endpoint", "https://flmnt.example/graphql")
+	if !errors.Is(err, errReported) || !strings.Contains(stderr, "loopback only") {
+		t.Fatalf("%v: %s", err, stderr)
+	}
+}
+
+func TestTheDoorEndpointComesFromTheCheckout(t *testing.T) {
+	endpoint, got := fakeRouter(t, lookupLabBook, inviteMinted)
+	t.Setenv("HOME", t.TempDir())
+	dir := t.TempDir()
+	t.Chdir(dir)
+	writeFile(t, dir+"/.flmnt.json", `{"local_graphql_endpoint":"`+endpoint+`"}`)
+	resetFlags(rootCmd)
+	var out, errb bytes.Buffer
+	rootCmd.SetOut(&out)
+	rootCmd.SetErr(&errb)
+	rootCmd.SetArgs([]string{"connection", "invite", "--workspace", "lab book"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("%v: %s", err, errb.String())
+	}
+	if len(*got) != 2 {
+		t.Fatalf("the checkout's endpoint was not used: %d sends", len(*got))
+	}
+}
+
+func TestNoFlmntAnsweringSaysNotConnected(t *testing.T) {
+	_, stderr, err := runDoorVerb(t, "", "connection", "invite", "--workspace", "lab book", "--graphql-endpoint", "http://127.0.0.1:1/graphql")
+	if !errors.Is(err, errReported) || !strings.HasPrefix(stderr, "FLMNT_NOT_CONNECTED: no flmnt answered on this machine") {
+		t.Fatalf("%v: %s", err, stderr)
+	}
+}
+
+func TestInviteNeedsAWorkspace(t *testing.T) {
+	endpoint, got := fakeRouter(t, lookupLabBook)
+	_, stderr, err := runDoorVerb(t, "", "connection", "invite", "--graphql-endpoint", endpoint)
+	if !errors.Is(err, errReported) || !strings.Contains(stderr, "--workspace") || len(*got) != 0 {
+		t.Fatalf("%v: %s (%d sends)", err, stderr, len(*got))
+	}
+}
+
+func writeFile(t *testing.T, path, body string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
