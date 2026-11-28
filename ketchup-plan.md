@@ -105,5 +105,5 @@ whole. Rulings: coordinator 084f832d (CL-1, CL-3, CL-4, CL-5, CL-8, as recommend
 - [x] R11: removed `link`, `local approve`, `local claim`, `mcp auth-header` and `login --local`'s device grant; no command sends a bearer to a loopback server (CL-2, CD-10) [depends: none]
 - [x] R12: README, npm README and help text [depends: R4-R11]
 - [x] R13: module path `/v2` for the major version; no release until the founder's word [depends: R11]
-- [ ] R14: one local end-to-end run against `cargo xtask integration composition` before the PR leaves draft (CL-1) [depends: R1-R13]
+- [x] R14: one local end-to-end run against `cargo xtask integration composition` before the PR leaves draft (CL-1): flmnt b0a47d5, the tier green and the CLI driven through its router; it found two defects (an Absence's status typed int; /dev/null taken for a terminal), fixed in d3cf5a2 and 0d20f86 [depends: R1-R13]
 - [ ] Not built in this bottle: a remote guest's `setup` reaching `openConnection` (CD-3, 1a7c6dbc: the MCP relay row comes after the freeze); host `setup`'s `?client=&workspace=` url (CL-7, rank 79); export, import and `connection tunnel` (EXT-05's later rows)
