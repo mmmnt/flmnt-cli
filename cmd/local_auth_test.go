@@ -27,16 +27,18 @@ func stubKeychain(t *testing.T, token string, err error) {
 }
 
 /*
-A loopback server is this machine's flmnt, which acts as its own local identity: it is sent no
+brief, gate, derive, record-* and workspace authenticate from the keychain on a loopback server as
 
-	Authorization header (CD-10), even when the keychain still holds a token stored under its URL by a
-	release that ran a device grant (removed, CL-2).
+	on a hosted one: the harness credential is the token `flmnt login --local` stores under the local
+	server URL (the founder, 2026-11-28, "CLI sends loopback token again", flmnt 78e9695d; v2 had sent
+	nothing there under CD-10).
 */
-func TestBestEffortBearerSendsNothingToALoopbackServer(t *testing.T) {
-	stubKeychain(t, freshJWT(t, "a-token-left-from-before"), nil)
+func TestBestEffortBearerUsesTheKeychainForALoopbackServer(t *testing.T) {
+	token := freshJWT(t, "local-login")
+	stubKeychain(t, token, nil)
 
-	if got := bestEffortBearer(briefCmd, "http://localhost:8000/mcp"); got != "" {
-		t.Fatalf("got %q, want no bearer", got)
+	if got := bestEffortBearer(briefCmd, "http://localhost:8000/mcp"); got != "Bearer "+token {
+		t.Fatalf("got %q, want the keychain token", got)
 	}
 }
 

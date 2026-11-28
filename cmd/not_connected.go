@@ -18,8 +18,7 @@ import (
 // It says the same code when something answered at the endpoint but not as flmnt's GraphQL router (an
 // HTTP error status, a body that is not GraphQL): that is a wrong endpoint, which no hook can work
 // past either. An HTTP 401 or 403 is the endpoint refusing the CLI's credentials, not a wrong
-// endpoint: the same code, with the hint to sign in again (ruling 5c53b6f5), or on loopback, where
-// the CLI sends none, the hint that the endpoint is not this machine's flmnt. A GraphQL refusal in an
+// endpoint: the same code, with the hint to sign in again (ruling 5c53b6f5). A GraphQL refusal in an
 // answer from the router is not reported here.
 func reportNotConnected(w io.Writer, err error) bool {
 	if werr, ok := apiclient.AnsweredWrongly(err); ok {
@@ -37,16 +36,16 @@ func reportNotConnected(w io.Writer, err error) bool {
 	return true
 }
 
-// signInAgainLine names the endpoint and the status. Off loopback the CLI sent the hosted login's
-// token, so the hint is `flmnt login`. On loopback the CLI sends no credentials at all (CD-10: this
-// machine's flmnt acts as its own local identity, and `flmnt login --local` obtains no token, CL-2),
-// so no login fixes the refusal: whatever refused is not this machine's flmnt, and the hint is the
-// endpoint declaration and `flmnt health`.
+// signInAgainLine names the endpoint and the status, and the login that renews the token the CLI
+// sent: on loopback the CLI sends the harness token `flmnt login --local` stored (the founder,
+// 2026-11-28, "CLI sends loopback token again", flmnt 78e9695d), so a refusal there means that token
+// is stale; elsewhere the token is the hosted login's, from `flmnt login`.
 func signInAgainLine(werr *apiclient.WrongAnswerError) string {
+	login := "`flmnt login`"
 	if httpx.IsLoopback(werr.Endpoint) {
-		return fmt.Sprintf("FLMNT_NOT_CONNECTED: %s refused the request (%s); this machine's flmnt takes no credentials, so this endpoint is not it: declare local_graphql_endpoint in .flmnt.json, and run `flmnt health` to see what answers", werr.Endpoint, werr.Detail())
+		login = "`flmnt login --local`"
 	}
-	return fmt.Sprintf("FLMNT_NOT_CONNECTED: %s refused the CLI's credentials (%s); sign in again with `flmnt login`", werr.Endpoint, werr.Detail())
+	return fmt.Sprintf("FLMNT_NOT_CONNECTED: %s refused the CLI's credentials (%s); sign in again with %s", werr.Endpoint, werr.Detail(), login)
 }
 
 func wrongEndpointLine(werr *apiclient.WrongAnswerError) string {

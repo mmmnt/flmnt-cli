@@ -37,7 +37,7 @@ func fakeDoor(t *testing.T, bodies ...string) (*Client, *[]seen) {
 		_, _ = io.WriteString(w, body)
 	}))
 	t.Cleanup(srv.Close)
-	c, err := New(srv.URL + "/graphql")
+	c, err := New(srv.URL+"/graphql", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,25 +46,42 @@ func fakeDoor(t *testing.T, bodies ...string) (*Client, *[]seen) {
 
 func TestNewRefusesAnEndpointOffThisMachine(t *testing.T) {
 	for _, endpoint := range []string{"https://flmnt.example/graphql", "http://10.0.0.4:4000/graphql", "not a url"} {
-		_, err := New(endpoint)
+		_, err := New(endpoint, "")
 		if !errors.Is(err, ErrNotLoopback) {
 			t.Fatalf("%s: expected ErrNotLoopback, got %v", endpoint, err)
 		}
 	}
 	for _, endpoint := range []string{"http://127.0.0.1:4000/graphql", "http://localhost:4000/graphql", "http://[::1]:4000/graphql"} {
-		if _, err := New(endpoint); err != nil {
+		if _, err := New(endpoint, ""); err != nil {
 			t.Fatalf("%s: %v", endpoint, err)
 		}
 	}
 }
 
-func TestTheDoorIsSentNoAuthorizationHeader(t *testing.T) {
-	c, got := fakeDoor(t, `{"data":{"listConnections":{"people":[]}}}`)
-	if _, err := c.ListConnections(); err != nil {
-		t.Fatal(err)
+/*
+The router the door sits behind requires the harness token on this machine (QRM-ADR-015), and the
+
+	founder ruled the CLI sends it again on loopback (2026-11-28, flmnt 78e9695d). A client built with
+	a token sends it as the bearer; one built without sends no Authorization header at all.
+*/
+func TestTheDoorSendsTheHarnessTokenItIsGiven(t *testing.T) {
+	var auth []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		auth = append(auth, r.Header.Get("Authorization"))
+		_, _ = io.WriteString(w, `{"data":{"listConnections":{"people":[]}}}`)
+	}))
+	t.Cleanup(srv.Close)
+	for _, token := range []string{"harness-token", ""} {
+		c, err := New(srv.URL+"/graphql", token)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.ListConnections(); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if (*got)[0].Auth != "" {
-		t.Fatalf("Authorization sent: %q", (*got)[0].Auth)
+	if len(auth) != 2 || auth[0] != "Bearer harness-token" || auth[1] != "" {
+		t.Fatalf("Authorization sent: %q, want the bearer, then none", auth)
 	}
 }
 
@@ -136,7 +153,7 @@ func TestCreateInviteRetriesAnUnknownOutcomeWithTheSameKey(t *testing.T) {
 		_, _ = io.WriteString(w, `{"data":{"createInvite":{"status":200,"inviteId":"47526757-130f-4f52-981c-e1ff0e4ae394","code":null}}}`)
 	}))
 	defer srv.Close()
-	c, _ := New(srv.URL)
+	c, _ := New(srv.URL, "")
 
 	inv, err := c.CreateInvite("w", "read")
 	if err != nil {

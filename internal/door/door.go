@@ -3,8 +3,10 @@
 // reads one of three answers: a mutation's acknowledgement with its status (CD-4), a read's answer or its
 // Absence (CD-5), or a refusal passed through with its ADR-003 extensions (*apiclient.Refusal).
 //
-// The door is reached on loopback only and is sent no Authorization header (CD-10): core acts as the node's
-// own local identity, which it holds itself (ADR-013 O-1).
+// The door is reached on loopback only. The client carries the token it is built with: the CLI passes the
+// harness token `flmnt login --local` stored, which the router the door is federated behind requires
+// (QRM-ADR-015; the founder, 2026-11-28, "CLI sends loopback token again", flmnt 78e9695d). Built with
+// no token, it sends no Authorization header.
 package door
 
 import (
@@ -39,13 +41,13 @@ type Client struct {
 	newKey   func() string
 }
 
-// New builds a client for endpoint, refusing one that is not loopback. It carries no token, so no
-// Authorization header is ever sent (CD-10).
-func New(endpoint string) (*Client, error) {
+// New builds a client for endpoint, refusing one that is not loopback before anything is sent. token is
+// the bearer every operation carries; "" sends no Authorization header.
+func New(endpoint, token string) (*Client, error) {
 	if !httpx.IsLoopback(endpoint) {
 		return nil, &NotLoopbackError{Endpoint: endpoint}
 	}
-	return &Client{Endpoint: endpoint, gql: apiclient.New(endpoint, ""), newKey: newIdempotencyKey}, nil
+	return &Client{Endpoint: endpoint, gql: apiclient.New(endpoint, token), newKey: newIdempotencyKey}, nil
 }
 
 // documents holds every GraphQL document the door client sends, by operation. A verb sends only a

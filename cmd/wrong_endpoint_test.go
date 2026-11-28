@@ -146,10 +146,10 @@ func TestHooksStayQuietOnAGraphQLRefusal(t *testing.T) {
 	}
 }
 
-// refusedCredentials are the answers that mean the endpoint would not take the request on the
-// CLI's credentials (ruling 5c53b6f5). Off loopback the hint is to sign in again. On loopback the CLI
-// sends no credentials at all (CD-10, CL-2), so a refusal there means the endpoint is not this
-// machine's flmnt.
+// refusedCredentials are the answers that mean the endpoint is flmnt's but would not take the CLI's
+// token (ruling 5c53b6f5): the hint is to sign in again, not to declare another endpoint. On loopback
+// the CLI sends the harness token `flmnt login --local` stored (flmnt 78e9695d), so a refusal there
+// means that token is stale, and the login that renews it is `flmnt login --local`.
 var refusedCredentials = []struct {
 	name   string
 	status int
@@ -159,27 +159,27 @@ var refusedCredentials = []struct {
 	{"403", http.StatusForbidden, "HTTP 403"},
 }
 
-// assertLoopbackRefusal: the hook exits cleanly, prints nothing on stdout, and says
-// FLMNT_NOT_CONNECTED on stderr in one line, naming the endpoint and the status. Since the CLI sent
-// nothing to sign in again with, the line names the endpoint declaration and `flmnt health`, and
-// never a login.
-func assertLoopbackRefusal(t *testing.T, err error, stdout, stderr *bytes.Buffer, endpoint, want string) {
+// assertSignInAgain: the hook exits cleanly, prints nothing on stdout, and says FLMNT_NOT_CONNECTED on
+// stderr in one line, naming the endpoint and the status, with the sign-in hint and not the endpoint
+// hint.
+func assertSignInAgain(t *testing.T, err error, stdout, stderr *bytes.Buffer, endpoint, want string) {
 	t.Helper()
 	if err != nil {
-		t.Errorf("a hook must exit cleanly when its endpoint refuses the request; got %v", err)
+		t.Errorf("a hook must exit cleanly when its endpoint refuses the credentials; got %v", err)
 	}
 	if stdout.Len() != 0 {
 		t.Errorf("stdout must stay empty; got %q", stdout.String())
 	}
 	line := stderr.String()
-	for _, s := range []string{"FLMNT_NOT_CONNECTED", endpoint, want, "takes no credentials", "local_graphql_endpoint", "`flmnt health`"} {
+	// The test server is on loopback, where the CLI's own token comes from `flmnt login --local`.
+	for _, s := range []string{"FLMNT_NOT_CONNECTED", endpoint, want, "sign in again", "`flmnt login --local`"} {
 		if !strings.Contains(line, s) {
 			t.Errorf("stderr must name %q; got %q", s, line)
 		}
 	}
-	for _, s := range []string{"sign in again", "flmnt login"} {
+	for _, s := range []string{"local_graphql_endpoint", "takes no credentials"} {
 		if strings.Contains(line, s) {
-			t.Errorf("on loopback no login fixes a refusal, so the line must not name %q; got %q", s, line)
+			t.Errorf("a refused credential must not send the agent to declare another endpoint (%q); got %q", s, line)
 		}
 	}
 	if strings.Count(strings.TrimSpace(line), "\n") != 0 {
@@ -187,7 +187,7 @@ func assertLoopbackRefusal(t *testing.T, err error, stdout, stderr *bytes.Buffer
 	}
 }
 
-func TestHooksSayNotConnectedWithTheEndpointHintWhenLoopbackRefusesTheRequest(t *testing.T) {
+func TestHooksSayNotConnectedWithTheSignInHintWhenLoopbackRefusesTheCredentials(t *testing.T) {
 	hooks := map[string]func(t *testing.T, srv *httptest.Server) (error, *bytes.Buffer, *bytes.Buffer){
 		"gate": func(t *testing.T, srv *httptest.Server) (error, *bytes.Buffer, *bytes.Buffer) {
 			c, stdout, stderr := wrongEndpointHook(t, srv, `{"session_id":"sess-1"}`)
@@ -217,7 +217,7 @@ func TestHooksSayNotConnectedWithTheEndpointHintWhenLoopbackRefusesTheRequest(t 
 			t.Run(hook+"/"+tc.name, func(t *testing.T) {
 				srv := wrongEndpoint(t, tc.status, "text/plain", "unauthorized")
 				err, stdout, stderr := run(t, srv)
-				assertLoopbackRefusal(t, err, stdout, stderr, srv.URL+"/mcp/graphql", tc.want)
+				assertSignInAgain(t, err, stdout, stderr, srv.URL+"/mcp/graphql", tc.want)
 			})
 		}
 	}
@@ -242,5 +242,22 @@ func TestTheSignInHintOffLoopbackIsTheHostedLogin(t *testing.T) {
 				t.Errorf("off loopback the hint is the hosted login alone; got %q", line)
 			}
 		})
+	}
+}
+
+/*
+The login a refusal names follows the endpoint: the harness token `flmnt login --local` stored on
+
+	loopback (flmnt 78e9695d), the hosted login's off it (ruling 5c53b6f5).
+*/
+func TestSignInAgainNamesTheLoginForTheEndpoint(t *testing.T) {
+	for endpoint, want := range map[string]string{
+		"http://127.0.0.1:4000/graphql":     "sign in again with `flmnt login --local`",
+		"https://api.flmnt.example/graphql": "sign in again with `flmnt login`",
+	} {
+		line := signInAgainLine(&apiclient.WrongAnswerError{Endpoint: endpoint, StatusCode: http.StatusUnauthorized})
+		if !strings.HasSuffix(line, want) || !strings.Contains(line, endpoint) {
+			t.Errorf("%s: got %q, want it to end %q", endpoint, line, want)
+		}
 	}
 }

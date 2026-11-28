@@ -88,7 +88,7 @@ session's kind — the v1.13.0 bug stays fixed by the kind, not by deleting the 
 ## Bottle R — EXT-05's Phase 3 verbs against FLMNT-SPEC-SRV-005 (flmnt 3e46bc53, 19c1bf4f; CD-3 to CD-11)
 The door is core's subgraph behind the loopback router (127.0.0.1:4000, FLMNT-SCAF-24); its SDL is
 `crates/flmnt-core/src/features/subgraph/subgraph.graphql` on flmnt's `cqrs/integration`, vendored in
-`internal/door/testdata`. Each verb sends one operation, no Authorization header (CD-10), and reads a
+`internal/door/testdata`. Each verb sends one operation (with the harness token since Bottle S; CD-10 sent none), and reads a
 mutation's `status` (CD-4), a read's answer or its `Absence` (CD-5), or a refusal's `errors[0].extensions`
 whole. Rulings: coordinator 084f832d (CL-1, CL-3, CL-4, CL-5, CL-8, as recommended); founder 3e64d791
 (CL-2 "remove them", CL-6 "needs to be built", CL-7 "wait until rank 79").
@@ -107,3 +107,16 @@ whole. Rulings: coordinator 084f832d (CL-1, CL-3, CL-4, CL-5, CL-8, as recommend
 - [x] R13: module path `/v2` for the major version; no release until the founder's word [depends: R11]
 - [x] R14: one local end-to-end run against `cargo xtask integration composition` before the PR leaves draft (CL-1): flmnt b0a47d5, the tier green and the CLI driven through its router; it found two defects (an Absence's status typed int; /dev/null taken for a terminal), fixed in d3cf5a2 and 0d20f86 [depends: R1-R13]
 - [ ] Not built in this bottle: a remote guest's `setup` reaching `openConnection` (CD-3, 1a7c6dbc: the MCP relay row comes after the freeze); host `setup`'s `?client=&workspace=` url (CL-7, rank 79); export, import and `connection tunnel` (EXT-05's later rows)
+
+## Bottle S — the harness token and `local approve` return (founder 2026-11-28: f45a002b, 78e9695d)
+Rulings: "bring the command back in, I don't want to go the harness route" (f45a002b) and "CLI sends
+loopback token again" (78e9695d, superseding 67a5bec7's "Build harness change, then release"). They
+partially reverse CL-2 and CD-10: the harness router (:4000) and MCP require the broker's bearer
+(QRM-ADR-015, unchanged), so v2 ships against the harness as it is. v1's code (b7d2c0b^) is the source.
+- [x] S1: `flmnt local approve <code> [--yes] [--admin-url]` and `internal/localadmin` return as v1 had them, refusals verbatim [depends: none]
+- [x] S2: `login --local` records the identity (the derived `local_` sub, unchanged) and then runs the device grant as `flmnt-cli`, approving its own code over the admin listener, and stores the token under the session's server URL [depends: S1]
+- [x] S3: `bestEffortBearer` sends the keychain token to a loopback server again, so the GraphQL client, `workspace` and `sync`'s local side (minted again from the identity when a hosted login swept it) carry it; `health` reports the token beside the identity [depends: S2]
+- [x] S4: the door client is built with the token: the door verbs send the local login's token for the session's loopback server (`--server-url`), never a hosted login's; the SRV-005 contract tests are untouched [depends: S3]
+- [x] S5: a loopback 401/403 says "sign in again with `flmnt login --local`" again (reverses #2's endpoint hint) [depends: S3]
+- [x] S6: README, npm README, help text and this plan [depends: S1-S5]
+- Still removed: `link`, `local claim`, `mcp auth-header` (R11).

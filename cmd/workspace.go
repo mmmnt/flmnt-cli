@@ -6,7 +6,6 @@ import (
 
 	"github.com/mmmnt/flmnt-cli/v2/internal/apiclient"
 	"github.com/mmmnt/flmnt-cli/v2/internal/auth"
-	"github.com/mmmnt/flmnt-cli/v2/internal/httpx"
 	"github.com/spf13/cobra"
 )
 
@@ -55,9 +54,9 @@ func resolveGraphQLEndpoint(flag, env, discovered, serverURL string) string {
 	return strings.TrimRight(serverURL, "/") + "/graphql"
 }
 
-// workspaceClient builds the router client for the workspace commands: the server the session resolves
-// to and, for a hosted server, the keychain token `flmnt login` stored under its URL. A loopback server
-// is sent no Authorization header (CD-10).
+// workspaceClient builds the authenticated router client for the workspace commands: the server the
+// session resolves to and the bearer every other command uses — the keychain token stored under that
+// server URL by `flmnt login`, or by `flmnt login --local` for the harness.
 func workspaceClient(cmd *cobra.Command) (*apiclient.Client, error) {
 	serverURL := resolveAuthServerURL(cmd)
 	endpoint := resolveGraphQLEndpointFor(cmd, serverURL)
@@ -66,9 +65,6 @@ func workspaceClient(cmd *cobra.Command) (*apiclient.Client, error) {
 	}
 	if serverURL == "" {
 		serverURL = endpoint
-	}
-	if httpx.IsLoopback(serverURL) {
-		return apiclient.New(endpoint, ""), nil
 	}
 	bearer := bestEffortBearer(cmd, serverURL)
 	if bearer == "" {

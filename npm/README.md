@@ -46,14 +46,17 @@ A checkout can run against a local flmnt instead of the hosted one. The CLI tell
 A local flmnt mints credentials for a declared person, never for a default, and asks for nothing:
 
 ```sh
-flmnt login --local                      # once per machine and OS user — no input, no email
+flmnt login --local                      # once per machine and OS user — no input, no email; records the identity and obtains the harness token
+flmnt local approve <code>               # approve a client's pending sign-in (claude.ai, Claude Code) on the local broker
 flmnt whoami --json --client flmnt-cli   # {"sub","workspace","client_id"} — the identity as one JSON object
 flmnt logout --local                     # end a local session (the identity stays)
 ```
 
 `login --local` derives the identity from a marker the machine already carries (macOS `IOPlatformUUID`, Linux `/etc/machine-id`, Windows `MachineGuid`) and the OS user: `sub = "local_" + UUIDv5(marker + OS user)`, and per tool `client_id = "local_" + UUIDv5(sub, tool)`. Only the digest is kept (`~/.flmnt/local-identity.json`); the same machine and user give the same sub forever, and two people or two machines never collide. No login, on either side, prints nothing on stdout, one reason on stderr, and exits 1.
 
-On a loopback server no command sends an Authorization header: this machine's flmnt acts as its own local identity, and `flmnt login --local` connects to nothing and obtains no token. On a hosted server every command authenticates from the keychain token `flmnt login` stored under its URL; a hosted server with no stored token is refused as ``not logged in to <server>: run `flmnt login --server-url <server>` ``, and nothing is substituted. The `.mcp.json` entry `flmnt setup` writes is url-only in both environments. The GraphQL endpoint of a local server comes from `local_graphql_endpoint` in the checkout's `.flmnt.json` (`FILAMENT_GRAPHQL_ENDPOINT` overrides it); `flmnt setup` carries that field through. `flmnt health` names the environment it resolved, probes that server's `/health`, reports the local identity on a loopback server, and probes Core/Engine/proxy only when `CORE_URL` / `ENGINE_URL` / `FLMNT_PROXY_PORT` are set.
+`login --local` also obtains the CLI's own harness token: it runs the local broker's device grant as `flmnt-cli` and approves its own code over the broker's loopback admin listener (`--admin-url`, default `http://127.0.0.1:4012`). `flmnt local approve <code>` approves any other client's pending sign-in there, for the local login; the broker's refusals are shown verbatim.
+
+Every command authenticates from the keychain token stored under the server URL it resolves: the one `flmnt login --local` stores for the harness, whose router and MCP require it, or the one `flmnt login` stores for a hosted flmnt. A server with no stored token is refused as ``not logged in to <server>: run `flmnt login --local --server-url <server>` `` (or `flmnt login` for a hosted one), and nothing is substituted; a 401 or 403 from a hook's endpoint names the same login. The `.mcp.json` entry `flmnt setup` writes is url-only in both environments. The GraphQL endpoint of a local server comes from `local_graphql_endpoint` in the checkout's `.flmnt.json` (`FILAMENT_GRAPHQL_ENDPOINT` overrides it); `flmnt setup` carries that field through. `flmnt health` names the environment it resolved, probes that server's `/health`, reports the local identity and the harness token on a loopback server, and probes Core/Engine/proxy only when `CORE_URL` / `ENGINE_URL` / `FLMNT_PROXY_PORT` are set.
 
 ### Which workspace a command uses
 
@@ -73,19 +76,20 @@ flmnt <command> -h               # detailed help for a command
 
 # Authentication
 flmnt login                      # authenticate via OAuth2 (browser PKCE, or --device for headless)
-flmnt login --local              # a local flmnt: derive this machine's identity, no input
+flmnt login --local              # a local flmnt: derive this machine's identity and obtain the harness token, no input
 flmnt logout                     # sign out and revoke local credentials
 flmnt logout --local             # end a local session (the identity stays)
 flmnt whoami                     # show your identity and which workspace is in force here
 flmnt whoami --json [--client <tool>]   # {"sub","workspace","client_id"?} as one JSON object
 
-# Connections (the host, on this machine; loopback only, no Authorization header)
+# Connections (the host, on this machine; loopback only, with the harness token)
 flmnt connection invite --workspace <name|id> [--role read|write]   # mint a one-time code for one person; shown once
 flmnt connection list                                               # who is connected, by person and tool
 flmnt connection role <handle> read|write                           # change a person's role
 flmnt connection delete <handle> [--client <id>] [--yes]            # end a person, or one tool
 flmnt local parity [--workspace <name|id>]                          # the parity of the latest finished rebuild
 flmnt local progress [--workspace <name|id>]                        # how many entries it replayed
+flmnt local approve <code> [--yes]                                  # approve a pending sign-in on the local broker
 flmnt connect --server-url <url> --code <code>                      # the guest: record a host and its code (0600) for setup
 
 # Workspaces

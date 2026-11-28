@@ -173,11 +173,12 @@ token is never consulted.
 */
 func TestWhoamiAnswersFromTheRecordedLocalLoginInARepoPinnedToProduction(t *testing.T) {
 	stubIdentity(t, localMike, nil)
+	origTok := authHeaderLoadToken
 	authHeaderLoadToken = func(string) (auth.TokenSet, error) {
 		t.Error("the hosted token must not be consulted while the local login is the session")
 		return auth.TokenSet{}, nil
 	}
-	t.Cleanup(func() { authHeaderLoadToken = auth.LoadToken })
+	t.Cleanup(func() { authHeaderLoadToken = origTok })
 	stubConfig(t, auth.CLIConfig{Login: auth.LoginLocal, ServerURL: defaultLocalURL, Sub: localMike.Sub})
 	t.Setenv("FLMNT_SERVER_URL", "")
 	t.Setenv("QUORUM_SERVER_URL", "")
