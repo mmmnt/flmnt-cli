@@ -84,3 +84,20 @@ session's kind — the v1.13.0 bug stays fixed by the kind, not by deleting the 
 - [x] Burst 31: whoami pinned: a hosted session answers hosted while the identity is present [depends: 27]
 - [x] Burst 32: README / npm README / help texts [depends: 26-31]
 - [ ] Burst 33 (ADR-016 §5, after the founder flips): the identity moves to the OS keychain under its OWN service (never "quorum-cli"; file backend outside ~/.filament/keyring) with a salt and an old→new history; `login --local --new` re-mints and records the relationship [depends: ruling]
+
+## Bottle R — EXT-05's Phase 3 verbs against FLMNT-SPEC-SRV-005 (flmnt 3e46bc53, 19c1bf4f; CD-3 to CD-11)
+The door is core's subgraph behind the loopback router (127.0.0.1:4000, FLMNT-SCAF-24); its SDL is
+`crates/flmnt-core/src/features/subgraph/subgraph.graphql` on flmnt's `cqrs/integration`. Each verb sends one
+operation, no Authorization header (CD-10), and reads a mutation's `status` (CD-4), a read's answer or its
+`Absence` (CD-5), or a refusal's `errors[0].extensions` whole. The rulings workshop is in the draft PR; bursts
+marked [ruling] wait on its open questions (CL-1 to CL-8).
+- [x] R1: `apiclient.Query` returns a `*Refusal` carrying code, detail, remedy, status, context and details; an error with no extensions code stays a plain error [depends: none]
+- [ ] R2: a door client: endpoint from `--graphql-endpoint`, the environment, `.flmnt.json local_graphql_endpoint`, else `http://127.0.0.1:4000/graphql`; a non-loopback endpoint is refused before any call; no Authorization header [depends: R1]
+- [ ] R3: `--workspace <name or id>` resolves through `workspaceLookup`; WORKSPACE_NOT_FOUND passes through [depends: R2]
+- [ ] R4: `connection invite --workspace <w> [--role read|write]`: one idempotency key per invocation, reused on the CLI's retry; 201 prints the code once, 200 prints "already issued" (CD-11) [depends: R3, CL-3, CL-4]
+- [ ] R5: `connection list` over `listConnections` [depends: R2, CL-3]
+- [ ] R6: `connection role <sub> read|write [--workspace]` and `connection delete <sub> [--client <id>] [--workspace]`; an invite id or connection id from the list resolves to its sub (CD-8) [depends: R5, CL-3, CL-4, CL-8]
+- [ ] R7: `local parity` and `local progress [--workspace]`, the answer or the Absence [depends: R3, CL-3, CL-4, CL-5]
+- [ ] R8: `flmnt connect --server-url <url> --code <code>`: LOCAL_IDENTITY_REQUIRED before any network call [depends: CL-6]
+- [ ] R9: the contract proof of every document the verbs send [depends: CL-1]
+- [ ] Not built in this bottle: a remote guest's `setup` reaching `openConnection` (CD-3, 1a7c6dbc: the MCP relay row comes after the freeze); host `setup`'s url change (CL-7); the retirements (CL-2); export, import and `connection tunnel` (EXT-05's later rows)
