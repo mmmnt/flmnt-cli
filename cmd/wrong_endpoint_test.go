@@ -146,8 +146,10 @@ func TestHooksStayQuietOnAGraphQLRefusal(t *testing.T) {
 	}
 }
 
-// refusedCredentials are the answers that mean the endpoint is flmnt's but would not take the CLI's
-// token (ruling 5c53b6f5): the hint is to sign in again, not to declare another endpoint.
+// refusedCredentials are the answers that mean the endpoint would not take the request on the
+// CLI's credentials (ruling 5c53b6f5). Off loopback the hint is to sign in again. On loopback the CLI
+// sends no credentials at all (CD-10, CL-2), so a refusal there means the endpoint is not this
+// machine's flmnt.
 var refusedCredentials = []struct {
 	name   string
 	status int
@@ -157,32 +159,35 @@ var refusedCredentials = []struct {
 	{"403", http.StatusForbidden, "HTTP 403"},
 }
 
-// assertSignInAgain: the hook exits cleanly, prints nothing on stdout, and says FLMNT_NOT_CONNECTED on
-// stderr naming the endpoint and the status, with the sign-in hint and not the endpoint hint.
-func assertSignInAgain(t *testing.T, err error, stdout, stderr *bytes.Buffer, endpoint, want string) {
+// assertLoopbackRefusal: the hook exits cleanly, prints nothing on stdout, and says
+// FLMNT_NOT_CONNECTED on stderr in one line, naming the endpoint and the status. Since the CLI sent
+// nothing to sign in again with, the line names the endpoint declaration and `flmnt health`, and
+// never a login.
+func assertLoopbackRefusal(t *testing.T, err error, stdout, stderr *bytes.Buffer, endpoint, want string) {
 	t.Helper()
 	if err != nil {
-		t.Errorf("a hook must exit cleanly when its endpoint refuses the credentials; got %v", err)
+		t.Errorf("a hook must exit cleanly when its endpoint refuses the request; got %v", err)
 	}
 	if stdout.Len() != 0 {
 		t.Errorf("stdout must stay empty; got %q", stdout.String())
 	}
 	line := stderr.String()
-	// The test server is on loopback, where the CLI's own token comes from `flmnt login --local`.
-	for _, s := range []string{"FLMNT_NOT_CONNECTED", endpoint, want, "sign in again", "`flmnt login --local`"} {
+	for _, s := range []string{"FLMNT_NOT_CONNECTED", endpoint, want, "takes no credentials", "local_graphql_endpoint", "`flmnt health`"} {
 		if !strings.Contains(line, s) {
 			t.Errorf("stderr must name %q; got %q", s, line)
 		}
 	}
-	if strings.Contains(line, "local_graphql_endpoint") {
-		t.Errorf("a refused credential must not send the agent to declare another endpoint; got %q", line)
+	for _, s := range []string{"sign in again", "flmnt login"} {
+		if strings.Contains(line, s) {
+			t.Errorf("on loopback no login fixes a refusal, so the line must not name %q; got %q", s, line)
+		}
 	}
 	if strings.Count(strings.TrimSpace(line), "\n") != 0 {
 		t.Errorf("stderr must be one line; got %q", line)
 	}
 }
 
-func TestHooksSayNotConnectedWithTheSignInHintWhenTheEndpointRefusesTheCredentials(t *testing.T) {
+func TestHooksSayNotConnectedWithTheEndpointHintWhenLoopbackRefusesTheRequest(t *testing.T) {
 	hooks := map[string]func(t *testing.T, srv *httptest.Server) (error, *bytes.Buffer, *bytes.Buffer){
 		"gate": func(t *testing.T, srv *httptest.Server) (error, *bytes.Buffer, *bytes.Buffer) {
 			c, stdout, stderr := wrongEndpointHook(t, srv, `{"session_id":"sess-1"}`)
@@ -212,7 +217,7 @@ func TestHooksSayNotConnectedWithTheSignInHintWhenTheEndpointRefusesTheCredentia
 			t.Run(hook+"/"+tc.name, func(t *testing.T) {
 				srv := wrongEndpoint(t, tc.status, "text/plain", "unauthorized")
 				err, stdout, stderr := run(t, srv)
-				assertSignInAgain(t, err, stdout, stderr, srv.URL+"/mcp/graphql", tc.want)
+				assertLoopbackRefusal(t, err, stdout, stderr, srv.URL+"/mcp/graphql", tc.want)
 			})
 		}
 	}
