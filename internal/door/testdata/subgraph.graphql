@@ -1,5 +1,5 @@
-# FLMNT-SPEC-SRV-005's committed SDL, vendored from mmmnt/flmnt cqrs/integration at b0a47d5f2c4ef97a8b41f9d27637a0a84ba4c327
-# (crates/flmnt-core/src/features/subgraph/subgraph.graphql, last changed in 416b415f). Refresh it with that path at a newer commit.
+# FLMNT-SPEC-SRV-005's committed SDL, vendored from mmmnt/flmnt main at e1ff41f0557de0b32d496fede0f77a49689cb991 (#412)
+# (crates/flmnt-core/src/features/subgraph/subgraph.graphql, last changed in fb5afd49). Refresh it with that path at a newer commit.
 """
 FLMNT-ADR-003 §4's absence, key for key: a read that found nothing, as data.
 """
@@ -114,6 +114,11 @@ type Tool {
 	clientId: ID!
 	connectionId: ID!
 	openedAt: String!
+	"""
+	When the tool was last seen in its invite's workspace (FLMNT-SPEC-PRV-007, read from FLMNT-SPEC-PRV-013's cache),
+	an ISO 8601 date-time; null when none is recorded.
+	"""
+	lastSeen: String
 }
 
 type WorkspaceLookup {
