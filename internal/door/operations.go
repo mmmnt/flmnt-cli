@@ -17,7 +17,7 @@ var (
 	docCreateInvite = register("createInvite",
 		`mutation ($w: ID!, $r: String, $k: String) { createInvite(workspace: $w, role: $r, idempotencyKey: $k) { status inviteId code } }`)
 	docListConnections = register("listConnections",
-		`query { listConnections { people { sub inviteId workspace role tools { clientId connectionId openedAt } } } }`)
+		`query { listConnections { people { sub inviteId workspace role tools { clientId connectionId openedAt lastSeen } } } }`)
 	docChangeRole = register("changeRole",
 		`mutation ($s: ID!, $r: String!, $w: ID) { changeRole(sub: $s, role: $r, workspace: $w) { status } }`)
 	docDeleteInvite = register("deleteInvite",
@@ -91,6 +91,9 @@ type Tool struct {
 	ClientID     string `json:"clientId"`
 	ConnectionID string `json:"connectionId"`
 	OpenedAt     string `json:"openedAt"`
+	// LastSeen is when the tool was last seen in its invite's workspace (FLMNT-SPEC-SRV-005, read from
+	// FLMNT-SPEC-PRV-007). The door answers null when none is recorded, and --json leaves the key out (LSG-1).
+	LastSeen *string `json:"lastSeen,omitempty"`
 }
 
 // Person is one invite: its sub is null until someone opens it (HELD-97).

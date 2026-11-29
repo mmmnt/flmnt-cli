@@ -30,7 +30,8 @@ var connectionListCmd = doorCommand(&cobra.Command{
 })
 
 // renderConnections prints one block per person (sub, invite id, workspace, role) and one row per tool
-// (client id, connection id, opened at); an invite nobody has opened is "(not opened)".
+// (client id, connection id, opened at, last seen); an invite nobody has opened is "(not opened)", and a
+// tool with no last seen recorded is "last seen never", so every tool row has the same shape (LSG-4).
 func renderConnections(w io.Writer, list door.Connections) {
 	if len(list.People) == 0 {
 		fmt.Fprintln(w, "No invites.")
@@ -49,7 +50,11 @@ func renderConnections(w io.Writer, list door.Connections) {
 			fmt.Fprintln(w, "  no tools connected")
 		}
 		for _, t := range p.Tools {
-			fmt.Fprintf(w, "  %s  connection %s  opened %s\n", t.ClientID, t.ConnectionID, t.OpenedAt)
+			lastSeen := "never"
+			if t.LastSeen != nil {
+				lastSeen = *t.LastSeen
+			}
+			fmt.Fprintf(w, "  %s  connection %s  opened %s  last seen %s\n", t.ClientID, t.ConnectionID, t.OpenedAt, lastSeen)
 		}
 	}
 }
