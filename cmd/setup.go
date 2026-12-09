@@ -117,6 +117,9 @@ func resolveSetupProjectOnThisMachine(cmd *cobra.Command, arg string) (id, name 
 	}
 	ws, lerr := c.LookupWorkspace(arg)
 	if lerr != nil {
+		if apiclient.IsUnknownField(lerr, "workspaceLookup") {
+			return resolveSetupProjectThroughWorkspaces(cmd, arg)
+		}
 		if apiclient.IsUnreachable(lerr) || isWrongAnswer(lerr) {
 			return arg, arg, nil
 		}
@@ -127,6 +130,16 @@ func resolveSetupProjectOnThisMachine(cmd *cobra.Command, arg string) (id, name 
 		return "", "", lerr
 	}
 	return ws.ID, ws.Name, nil
+}
+
+// resolveSetupProjectThroughWorkspaces resolves the project as `flmnt workspace list` reads it, for a local node whose
+// router has no workspaceLookup (the TypeScript edition).
+func resolveSetupProjectThroughWorkspaces(cmd *cobra.Command, arg string) (id, name string, err error) {
+	client, cerr := newWorkspaceClient(cmd)
+	if cerr != nil {
+		return "", "", cerr
+	}
+	return resolveWorkspaceID(client, arg)
 }
 
 func resolveGateCmd() (string, error) {

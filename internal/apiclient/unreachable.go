@@ -68,3 +68,9 @@ func snippet(body string) string {
 	}
 	return s
 }
+
+// IsUnknownField reports a GraphQL validation error naming field as absent from the schema: a server that does
+// not serve the operation at all, such as the TypeScript edition's router asked for the Rust node's door.
+func IsUnknownField(err error, field string) bool {
+	return err != nil && strings.Contains(err.Error(), `Cannot query field "`+field+`"`)
+}
