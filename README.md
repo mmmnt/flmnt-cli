@@ -220,10 +220,11 @@ flmnt connect --server-url <the host's url> --code <code>
 identity is refused `LOCAL_IDENTITY_REQUIRED` first (run `flmnt login --local`). A guest's `setup`
 reaching the host through its url is not available yet: until it is, the recorded code waits.
 
-A local server has no OAuth discovery to advertise its router, so the checkout declares it in
-`.flmnt.json` as `"local_graphql_endpoint": "http://localhost:4000/graphql"`; on a loopback server
-that is read before the `<server>/graphql` fallback (`--graphql-endpoint` / `FILAMENT_GRAPHQL_ENDPOINT`
-still win), and `flmnt setup` preserves the field. `flmnt setup` always rewrites the `flmnt` entry of
+A local server has no OAuth discovery to advertise its router. On a loopback server the CLI uses
+where the composition publishes it, `http://127.0.0.1:4000/graphql`, so a directory with no `.flmnt.json`
+(a new project, before `flmnt setup`) still reaches it. A checkout whose router is elsewhere declares it in
+`.flmnt.json` as `"local_graphql_endpoint"`, which is read first (`--graphql-endpoint` /
+`FILAMENT_GRAPHQL_ENDPOINT` still win), and `flmnt setup` preserves the field. `flmnt setup` always rewrites the `flmnt` entry of
 `.mcp.json` to what it is asked for (other servers stay as they are); `pnpm env:local` in the checkout
 restores the local entry.
 
