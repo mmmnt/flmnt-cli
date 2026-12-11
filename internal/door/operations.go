@@ -247,3 +247,28 @@ func newIdempotencyKey() string {
 	b[8] = (b[8] & 0x3f) | 0x80
 	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
 }
+
+// The Tunnel's two commands (FLMNT-SPEC-PRV-011, -012 through SRV-005's tunnel file): neither takes an
+// argument (TN-1), and each answers its acknowledgement, 201 when it appended and 200 when the Tunnel
+// already stood as asked (RC-3).
+var docDeclareTunnel = register("declareTunnel", `mutation { declareTunnel { status } }`)
+
+// DeclareTunnel declares the host's tunnel.
+func (c *Client) DeclareTunnel() (Ack, error) {
+	var out struct {
+		DeclareTunnel Ack `json:"declareTunnel"`
+	}
+	err := c.send(docDeclareTunnel, nil, &out)
+	return out.DeclareTunnel, err
+}
+
+var docWithdrawTunnel = register("withdrawTunnel", `mutation { withdrawTunnel { status } }`)
+
+// WithdrawTunnel withdraws the host's tunnel.
+func (c *Client) WithdrawTunnel() (Ack, error) {
+	var out struct {
+		WithdrawTunnel Ack `json:"withdrawTunnel"`
+	}
+	err := c.send(docWithdrawTunnel, nil, &out)
+	return out.WithdrawTunnel, err
+}

@@ -9,7 +9,7 @@ import "github.com/spf13/cobra"
 // too.
 var connectionCmd = &cobra.Command{
 	Use:   "connection",
-	Short: "Invite people into a workspace on this machine, and list, narrow or end their connections",
+	Short: "Invite people into a workspace on this machine, list, narrow or end their connections, and declare its tunnel",
 }
 
 func init() {
