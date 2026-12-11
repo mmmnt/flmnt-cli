@@ -38,10 +38,11 @@ func runGuestSetup(cmd *cobra.Command, host connect.Host) error {
 	if setup.MCPJSONTracked("") {
 		return reportDoorError(cmd, errors.New("git tracks .mcp.json here, and a guest's entry carries its connection's credential, so nothing was sent or written\nremedy: `git rm --cached .mcp.json` and add .mcp.json to .gitignore, then run setup again"))
 	}
-	if _, err := connect.Open(host.ServerURL, connect.Opening{Code: host.Code, Sub: id.Sub, ClientID: id.ClientID(guestTool)}); err != nil {
+	opened, err := connect.Open(host.ServerURL, connect.Opening{Code: host.Code, Sub: id.Sub, ClientID: id.ClientID(guestTool)})
+	if err != nil {
 		return reportDoorError(cmd, err)
 	}
-	return nil
+	return setup.WriteGuest("", host.ServerURL, opened.Token)
 }
 
 func localIdentityRequired() *apiclient.Refusal {

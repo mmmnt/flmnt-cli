@@ -183,3 +183,58 @@ func TestGuestSetupSendsExactlyOneOpenConnectionToTheConnectRouteWithNoActorAndN
 		t.Fatalf("body %v, want %v", body, want)
 	}
 }
+
+func TestGuestSetupWritesTheHostsEntryWithTheCredentialAt0600KeepingEveryOtherFileAndEntry(t *testing.T) {
+	withIdentity(t, identity.Identity{Sub: guestSub}, nil)
+	host := newFakeHost(t, 201, `{"connectionId":"7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d","token":"ZmllbGRub3Rlcy10b2tlbg"}`)
+	const own = `{"type":"http","url":"http://127.0.0.1:8000/h/own/mcp?client=claude-code"}`
+	const other = `{"command":"x","args":["y"]}`
+	dir, _, stderr, err := setupAsGuest(t, host.origin, func(dir string) {
+		_ = os.WriteFile(".mcp.json", []byte(`{"mcpServers":{"flmnt":`+own+`,"other":`+other+`}}`), 0o644)
+		_ = os.MkdirAll(".claude", 0o755)
+		_ = os.WriteFile(".claude/settings.local.json", []byte(`{"permissions":{"allow":["Bash(ls)"]},"hooks":{"Stop":[]}}`), 0o644)
+	})
+	if err != nil {
+		t.Fatalf("%v: %s", err, stderr)
+	}
+	st, err := os.Stat(".mcp.json")
+	if err != nil || st.Mode().Perm() != 0o600 {
+		t.Fatalf(".mcp.json mode: %v %v", st, err)
+	}
+	var mcp struct {
+		MCPServers map[string]json.RawMessage `json:"mcpServers"`
+	}
+	raw, _ := os.ReadFile(".mcp.json")
+	if err := json.Unmarshal(raw, &mcp); err != nil {
+		t.Fatal(err)
+	}
+	if len(mcp.MCPServers) != 3 {
+		t.Fatalf("servers: %s", raw)
+	}
+	var entry map[string]string
+	_ = json.Unmarshal(mcp.MCPServers["flmnt-127-0-0-1"], &entry)
+	if !reflect.DeepEqual(entry, map[string]string{"type": "http", "url": host.origin + "/c/ZmllbGRub3Rlcy10b2tlbg/mcp"}) {
+		t.Fatalf("entry: %v in %s", entry, raw)
+	}
+	for name, want := range map[string]string{"flmnt": own, "other": other} {
+		var a, b any
+		_ = json.Unmarshal(mcp.MCPServers[name], &a)
+		_ = json.Unmarshal([]byte(want), &b)
+		if !reflect.DeepEqual(a, b) {
+			t.Fatalf("%s changed: %s", name, mcp.MCPServers[name])
+		}
+	}
+	var settings map[string]any
+	sraw, _ := os.ReadFile(".claude/settings.local.json")
+	_ = json.Unmarshal(sraw, &settings)
+	want := map[string]any{"permissions": map[string]any{"allow": []any{"Bash(ls)", "mcp__flmnt-127-0-0-1__*"}}, "hooks": map[string]any{"Stop": []any{}}}
+	if !reflect.DeepEqual(settings, want) {
+		t.Fatalf("settings: %s", sraw)
+	}
+	if names := entries(t, dir); !reflect.DeepEqual(names, []string{".claude", ".mcp.json"}) {
+		t.Fatalf("files: %v", names)
+	}
+	if names := entries(t, dir+"/.claude"); !reflect.DeepEqual(names, []string{"settings.local.json"}) {
+		t.Fatalf(".claude: %v", names)
+	}
+}
