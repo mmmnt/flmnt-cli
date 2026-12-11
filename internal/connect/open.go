@@ -41,7 +41,7 @@ func Open(origin string, opening Opening) (Opened, error) {
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := httpx.Client.Do(req)
 	if err != nil {
-		return Opened{}, err
+		return Opened{}, fmt.Errorf("%s did not answer, so nothing was opened (flmnt does nothing about the network: the host's url is the host's to keep up): %v", origin, err)
 	}
 	defer resp.Body.Close()
 	answer, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer))

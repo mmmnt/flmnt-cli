@@ -326,3 +326,15 @@ func TestAGuestSetupAnsweredOtherwiseThanByTheRouteSaysTheHostServesNoGuestConne
 		assertGuestWroteNothing(t, dir)
 	}
 }
+
+func TestAGuestSetupThatReachesNothingSaysItsOwnNetworkErrorNamingTheOriginAndWritesNothing(t *testing.T) {
+	withIdentity(t, identity.Identity{Sub: guestSub}, nil)
+	gone := httptest.NewServer(http.NotFoundHandler())
+	origin := gone.URL
+	gone.Close()
+	dir, _, stderr, err := setupAsGuest(t, origin, keepAnEmptyMCPJSON)
+	if !errors.Is(err, errReported) || !strings.Contains(stderr, origin+" did not answer") {
+		t.Fatalf("%v: %q", err, stderr)
+	}
+	assertGuestWroteNothing(t, dir)
+}
