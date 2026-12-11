@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"strings"
 	"sync"
 	"testing"
@@ -122,5 +123,32 @@ func TestGuestSetupWithAProjectOrACorpusProjectIsAUsageErrorAndSendsAndWritesNot
 		if names := entries(t, dir); len(names) != 0 {
 			t.Fatalf("%s: written: %v", flag, names)
 		}
+	}
+}
+
+func TestGuestSetupWhereGitTracksMCPJSONIsRefusedWithTheRemedyAndSendsAndWritesNothing(t *testing.T) {
+	withIdentity(t, identity.Identity{Sub: guestSub}, nil)
+	host := newFakeHost(t, 201, `{"connectionId":"c","token":"t"}`)
+	dir, _, stderr, err := setupAsGuest(t, host.origin, func(dir string) {
+		if err := os.WriteFile(".mcp.json", []byte("{}\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		for _, args := range [][]string{{"init", "-q"}, {"add", ".mcp.json"}} {
+			if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {
+				t.Fatalf("git %v: %v %s", args, err, out)
+			}
+		}
+	})
+	if !errors.Is(err, errReported) || !strings.Contains(stderr, "git rm --cached .mcp.json") {
+		t.Fatalf("%v: %q", err, stderr)
+	}
+	if host.calls() != 0 {
+		t.Fatalf("the host was called %d times", host.calls())
+	}
+	if raw, _ := os.ReadFile(".mcp.json"); string(raw) != "{}\n" {
+		t.Fatalf(".mcp.json was changed: %q", raw)
+	}
+	if names := entries(t, dir); len(names) != 2 {
+		t.Fatalf("written: %v", names)
 	}
 }

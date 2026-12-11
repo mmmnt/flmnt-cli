@@ -1,10 +1,12 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/mmmnt/flmnt-cli/v2/internal/apiclient"
 	"github.com/mmmnt/flmnt-cli/v2/internal/connect"
+	"github.com/mmmnt/flmnt-cli/v2/internal/setup"
 	"github.com/spf13/cobra"
 )
 
@@ -28,6 +30,9 @@ func runGuestSetup(cmd *cobra.Command, host connect.Host) error {
 		if cmd.Flags().Changed(flag) {
 			return fmt.Errorf("--%s is not taken by a guest's setup: the invite fixes the workspace, so the entry names none (GS-3)", flag)
 		}
+	}
+	if setup.MCPJSONTracked("") {
+		return reportDoorError(cmd, errors.New("git tracks .mcp.json here, and a guest's entry carries its connection's credential, so nothing was sent or written\nremedy: `git rm --cached .mcp.json` and add .mcp.json to .gitignore, then run setup again"))
 	}
 	return nil
 }
