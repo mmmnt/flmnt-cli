@@ -1,5 +1,5 @@
-# FLMNT-SPEC-SRV-005's committed SDL, vendored from mmmnt/flmnt main at e1ff41f0557de0b32d496fede0f77a49689cb991 (#412)
-# (crates/flmnt-core/src/features/subgraph/subgraph.graphql, last changed in fb5afd49). Refresh it with that path at a newer commit.
+# FLMNT-SPEC-SRV-005's committed SDL, vendored from mmmnt/flmnt main at ea6c890 (crates/flmnt-core/src/features/subgraph/subgraph.graphql,
+# last changed in ab90de10c81965c9ddc09cf1fec4d1a515ae5ac6). Refresh it with that path at a newer commit.
 """
 FLMNT-ADR-003 §4's absence, key for key: a read that found nothing, as data.
 """
@@ -15,6 +15,15 @@ type Acknowledgement {
 	status: Int!
 }
 
+type Actor {
+	sub: ID!
+	clientId: ID!
+}
+
+type Answers {
+	answers: Boolean!
+}
+
 """
 A connection's acknowledgement: its status, its id and its credential, given out once.
 """
@@ -24,8 +33,65 @@ type ConnectionAnswer {
 	token: String!
 }
 
+"""
+IssueConnectionToken's answer (FLMNT-SPEC-PRV-015): an EdDSA JWT, iss flmnt-core, aud flmnt-router, sub, client_id,
+workspace and scope, expiring sixty seconds after it is issued; given once and never logged.
+"""
+type ConnectionToken {
+	token: String!
+}
+
 type ConnectionsList {
 	people: [Person!]!
+}
+
+"""
+An edge from the entry a neighbourhood is read around (FLMNT-SPEC-MEM-015).
+"""
+type Edge {
+	entryId: ID!
+	relationship: String!
+}
+
+type Entries {
+	items: [Entry!]!
+}
+
+union EntriesAnswer = Entries | Absence
+
+"""
+One stored entry as StreamView and SearchEvents answer it (FLMNT-SPEC-MEM-014, -022; RR-1).
+"""
+type Entry {
+	id: ID!
+	correlationId: ID!
+	causationId: ID!
+	entryType: String!
+	timestamp: String!
+	tokenSize: Int!
+	content: String!
+	payload: JSON!
+	actor: Actor
+}
+
+"""
+HealthStatus's answer, key for key.
+"""
+type HealthStatus {
+	healthy: Boolean!
+	stores: Stores!
+	services: Services!
+	"""
+	Absent when the event log does not answer (HLT-4).
+	"""
+	writes: HealthWrites
+}
+
+"""
+Whether writes are paused (HLT-3).
+"""
+type HealthWrites {
+	paused: Boolean!
 }
 
 """
@@ -37,30 +103,164 @@ type InviteAnswer {
 	code: String
 }
 
+"""
+A scalar that can represent any JSON value.
+"""
+scalar JSON
+
+"""
+The latest keyframe, or the one at a position (FLMNT-SPEC-MEM-016).
+"""
+type Keyframe {
+	entryId: ID!
+	position: Int!
+	content: String!
+	createdAt: String!
+}
+
+union KeyframeAnswer = Keyframe | Absence
+
 type Mutation {
 	"""
 	Mint an invite's one-time code (FLMNT-SPEC-PRV-002). A keyed repeat answers 200 with the first invite's id and
 	no code (HELD-70b; CD-11 cdd2494e).
 	"""
-	createInvite(workspace: ID!, role: String, idempotencyKey: String): InviteAnswer!
+	createInvite(workspace: ID!, role: String, idempotencyKey: String): InviteAnswer! @requiresScopes(scopes: [["node:host"]])
 	"""
 	Change a person's role (FLMNT-SPEC-PRV-003).
 	"""
-	changeRole(sub: ID!, role: String!, workspace: ID): Acknowledgement!
+	changeRole(sub: ID!, role: String!, workspace: ID): Acknowledgement! @requiresScopes(scopes: [["node:host"]])
 	"""
 	End a person: their invite, its code and every connection under it (FLMNT-SPEC-PRV-004).
 	"""
-	deleteInvite(sub: ID!, workspace: ID): Acknowledgement!
+	deleteInvite(sub: ID!, workspace: ID): Acknowledgement! @requiresScopes(scopes: [["node:host"]])
 	"""
 	Open a tool's connection with the code (FLMNT-SPEC-PRV-005): the one command issued with no connection, its
 	body's sub and client id its actor (HELD-90).
 	"""
 	openConnection(code: String!, sub: ID, clientId: ID!): ConnectionAnswer!
 	"""
+	Issue this one request's connection token (FLMNT-SPEC-PRV-015, MR-12): the seam's rules on the client's target
+	and headers, its last seen, and a 60-second EdDSA token core signs. Admitted without a bearer, as openConnection
+	is (MR-11): the credential its target carries is its proof.
+	"""
+	issueConnectionToken(target: String!, headers: JSON!, workspace: ID): ConnectionToken!
+	"""
 	End one tool's connection (FLMNT-SPEC-PRV-006).
 	"""
-	deleteConnection(sub: ID!, clientId: ID!, workspace: ID): Acknowledgement!
+	deleteConnection(sub: ID!, clientId: ID!, workspace: ID): Acknowledgement! @requiresScopes(scopes: [["node:host"]])
+	"""
+	Declare the host's tunnel (FLMNT-SPEC-PRV-011): appends tunnel.declared {} on connections::registry and answers
+	201, or answers 200 and appends nothing while a tunnel is declared (RC-3).
+	"""
+	declareTunnel: Acknowledgement! @requiresScopes(scopes: [["node:host"]])
+	"""
+	Withdraw the host's tunnel (FLMNT-SPEC-PRV-012): appends tunnel.withdrawn {} on connections::registry and
+	answers 201, or answers 200 and appends nothing while none is declared (RC-3).
+	"""
+	withdrawTunnel: Acknowledgement! @requiresScopes(scopes: [["node:host"]])
+	"""
+	FLMNT-SPEC-MEM-001 RecordDecision, on the token's workspace's domain stream.
+	"""
+	recordDecision(content: String!, causalRefs: [ID!], acknowledgeNoCausalRef: Boolean, idempotencyKey: String): Recorded! @requiresScopes(scopes: [["memory:write"]])
+	"""
+	FLMNT-SPEC-MEM-002 RecordOperationalDecision.
+	"""
+	recordOperationalDecision(content: String!, causalRefs: [ID!], idempotencyKey: String): Recorded! @requiresScopes(scopes: [["memory:write"]])
+	"""
+	FLMNT-SPEC-MEM-003 RecordExploration.
+	"""
+	recordExploration(content: String!, causalRefs: [ID!], idempotencyKey: String): Recorded! @requiresScopes(scopes: [["memory:write"]])
+	"""
+	FLMNT-SPEC-MEM-004 RecordMistake.
+	"""
+	recordMistake(content: String!, targetEntryId: ID, wasCorrected: Boolean, causalRefs: [ID!], idempotencyKey: String): Recorded! @requiresScopes(scopes: [["memory:write"]])
+	"""
+	FLMNT-SPEC-MEM-023 CorrectMistake: record_mistake with corrects (CQ-13), its target_entry_id carried (MC-1).
+	"""
+	correctMistake(corrects: ID!, content: String!, targetEntryId: ID, causalRefs: [ID!], idempotencyKey: String): Recorded! @requiresScopes(scopes: [["memory:write"]])
+	"""
+	FLMNT-SPEC-MEM-005 WriteKeyframe, on the session keyframe stream it names.
+	"""
+	writeKeyframe(streamId: ID!, content: String!, causalRefs: [ID!], idempotencyKey: String): Recorded! @requiresScopes(scopes: [["memory:write"]])
+	"""
+	FLMNT-SPEC-MEM-006 RecordPlan, on the workspace's plan stream.
+	"""
+	recordPlan(streamId: ID!, content: String!, idempotencyKey: String): Recorded! @requiresScopes(scopes: [["memory:write"]])
+	"""
+	FLMNT-SPEC-MEM-007 RecordMetric, on the workspace's metrics stream.
+	"""
+	recordMetric(streamId: ID!, metricName: String!, value: Float!, labels: JSON, idempotencyKey: String): Recorded! @requiresScopes(scopes: [["memory:write"]])
+	"""
+	FLMNT-SPEC-MEM-008 RecordAttestation.
+	"""
+	recordAttestation(kind: String!, note: String, causalRefs: [ID!], idempotencyKey: String): Recorded! @requiresScopes(scopes: [["memory:write"]])
+	"""
+	FLMNT-SPEC-MEM-009 RecordSupersession: record_supersession without components.
+	"""
+	recordSupersession(streamId: ID!, supersedes: ID!, content: String!, idempotencyKey: String): Recorded! @requiresScopes(scopes: [["memory:write"]])
+	"""
+	FLMNT-SPEC-MEM-010 RecordSplit: record_supersession with components.
+	"""
+	recordSplit(streamId: ID!, supersedes: ID!, content: String!, components: [SplitComponent!]!, absorbs: [ID!], idempotencyKey: String): Recorded! @requiresScopes(scopes: [["memory:write"]])
+	"""
+	FLMNT-SPEC-MEM-031 CreateDomainStream: create_stream of type domain (6a799164).
+	"""
+	createDomainStream(name: String!): Acknowledgement! @requiresScopes(scopes: [["memory:write"]])
+	"""
+	FLMNT-SPEC-MEM-032 CreateOperationalStream.
+	"""
+	createOperationalStream(name: String!): Acknowledgement! @requiresScopes(scopes: [["memory:write"]])
+	"""
+	FLMNT-SPEC-MEM-033 CreateMistakeStream.
+	"""
+	createMistakeStream(name: String!): Acknowledgement! @requiresScopes(scopes: [["memory:write"]])
+	"""
+	FLMNT-SPEC-MEM-034 CreatePlanStream.
+	"""
+	createPlanStream(name: String!): Acknowledgement! @requiresScopes(scopes: [["memory:write"]])
+	"""
+	FLMNT-SPEC-MEM-035 CreateMetricsStream.
+	"""
+	createMetricsStream(name: String!): Acknowledgement! @requiresScopes(scopes: [["memory:write"]])
+	"""
+	FLMNT-SPEC-MEM-036 CreateProbesStream.
+	"""
+	createProbesStream(name: String!): Acknowledgement! @requiresScopes(scopes: [["memory:write"]])
+	"""
+	FLMNT-SPEC-MEM-037 CreateKeyframeStream, a session's: no session is the command's SESSION_ID_REQUIRED.
+	"""
+	createKeyframeStream(name: String!, sessionId: String): Acknowledgement! @requiresScopes(scopes: [["memory:write"]])
+	"""
+	FLMNT-SPEC-MEM-038 CreateConversationStream, on the stream it names.
+	"""
+	createConversationStream(name: String!, parentStreamId: ID): Acknowledgement! @requiresScopes(scopes: [["memory:write"]])
 }
+
+"""
+A neighbourhood's entry: MEM-015's items were not widened with payload and correlationId (RR-1).
+"""
+type NeighbourEntry {
+	id: ID!
+	causationId: ID!
+	entryType: String!
+	timestamp: String!
+	tokenSize: Int!
+	content: String!
+	actor: Actor
+}
+
+"""
+An entry's causal past and future, the ids of the entries adjacent to it, and the edges from it (FLMNT-SPEC-MEM-015).
+"""
+type Neighbourhood {
+	past: [NeighbourEntry!]!
+	future: [NeighbourEntry!]!
+	adjacent: [ID!]!
+	edges: [Edge!]!
+}
+
+union NeighbourhoodAnswer = Neighbourhood | Absence
 
 type Parity {
 	ok: Boolean!
@@ -75,6 +275,14 @@ type ParityResult {
 	at: String!
 }
 
+"""
+PerToolProvenance's answer, key for key.
+"""
+type PerToolProvenance {
+	workspace: ID!
+	tools: [ToolEntries!]!
+}
+
 type Person {
 	sub: ID
 	inviteId: ID!
@@ -83,25 +291,89 @@ type Person {
 	tools: [Tool!]!
 }
 
+union PlanAnswer = PlanSnapshot | Absence
+
+"""
+The latest plan snapshot, or the one at a position (FLMNT-SPEC-MEM-017).
+"""
+type PlanSnapshot {
+	entryId: ID!
+	position: Int!
+	content: String!
+}
+
 union ProgressAnswer = RebuildProgress | Absence
 
 type Query {
 	"""
 	The parity of the workspace's latest finished rebuild (FLMNT-SPEC-PRJ-006), or its absence.
 	"""
-	parityResult(workspace: ID!): ParityAnswer!
+	parityResult(workspace: ID!): ParityAnswer! @requiresScopes(scopes: [["node:host"]])
 	"""
 	How many entries the workspace's latest finished rebuild replayed (FLMNT-SPEC-PRJ-005), or its absence.
 	"""
-	rebuildProgress(workspace: ID!): ProgressAnswer!
+	rebuildProgress(workspace: ID!): ProgressAnswer! @requiresScopes(scopes: [["node:host"]])
 	"""
 	The live workspace a name or an id resolves to (FLMNT-SPEC-WSP-005; CD-8).
 	"""
-	workspaceLookup(workspace: String!): WorkspaceLookup!
+	workspaceLookup(workspace: String!): WorkspaceLookup! @requiresScopes(scopes: [["node:host"]])
 	"""
 	Who is connected, grouped by person (FLMNT-SPEC-PRV-007; CD-8).
 	"""
-	listConnections: ConnectionsList!
+	listConnections: ConnectionsList! @requiresScopes(scopes: [["node:host"]])
+	"""
+	Whether the host has declared its tunnel (FLMNT-SPEC-PRV-014), read by FLMNT-SPEC-SRV-012's guard before it
+	admits a guest's openConnection (GQ-4). Admitted without a bearer (TQ-1 (a), de1c73b8): the guard holds no token.
+	"""
+	tunnelState: TunnelStateAnswer!
+	"""
+	The live workspaces, oldest first (FLMNT-SPEC-WSP-004); a token without `workspaces:all` lists its own alone
+	(MR-16).
+	"""
+	listWorkspaces: WorkspaceList! @requiresScopes(scopes: [["memory:read"]])
+	"""
+	The workspace's streams (FLMNT-SPEC-MEM-018), or its absence.
+	"""
+	listStreams(projectId: ID!): StreamsAnswer! @requiresScopes(scopes: [["memory:read"]])
+	"""
+	A stream's metadata (FLMNT-SPEC-MEM-019), or its absence.
+	"""
+	getStreamMetadata(streamId: ID!): StreamMetadataAnswer! @requiresScopes(scopes: [["memory:read"]])
+	"""
+	The stream's latest entries (FLMNT-SPEC-MEM-014), or its absence.
+	"""
+	peekStream(streamId: ID!, limit: Int): EntriesAnswer! @requiresScopes(scopes: [["memory:read"]])
+	"""
+	The stream's entries in a window of positions or times (FLMNT-SPEC-MEM-014), or its absence.
+	"""
+	sliceEvents(streamId: ID!, startPos: Int, endPos: Int, startTime: String, endTime: String): EntriesAnswer! @requiresScopes(scopes: [["memory:read"]])
+	"""
+	The stream's entries matching a text (FLMNT-SPEC-MEM-022), or its absence.
+	"""
+	searchEvents(streamId: ID!, query: String!): EntriesAnswer! @requiresScopes(scopes: [["memory:read"]])
+	"""
+	An entry's causal past and future, the entries adjacent to it and the edges from it (FLMNT-SPEC-MEM-015), or
+	its absence.
+	"""
+	graphNeighbourhood(streamId: ID!, entryId: ID!, depth: Int): NeighbourhoodAnswer! @requiresScopes(scopes: [["memory:read"]])
+	"""
+	The stream's latest keyframe, or the one at a position (FLMNT-SPEC-MEM-016), or its absence.
+	"""
+	readKeyframe(streamId: ID!, position: Int): KeyframeAnswer! @requiresScopes(scopes: [["memory:read"]])
+	"""
+	The stream's latest plan snapshot, or the one at a position (FLMNT-SPEC-MEM-017), or its absence.
+	"""
+	readPlan(streamId: ID!, position: Int): PlanAnswer! @requiresScopes(scopes: [["memory:read"]])
+	"""
+	FLMNT-SPEC-HLT-001 HealthStatus, answered without a connection (PRD §7.9 rule 2). No directive: the router admits
+	it without a bearer.
+	"""
+	healthStatus: HealthStatus
+	"""
+	The workspace's entries grouped by the author line that wrote them (FLMNT-SPEC-PRV-008), the groups in the order
+	of their oldest entry; entries written before actors existed are one group with no author line.
+	"""
+	perToolProvenance(workspace: ID!): PerToolProvenance! @requiresScopes(scopes: [["memory:read"]])
 }
 
 type RebuildProgress {
@@ -109,6 +381,60 @@ type RebuildProgress {
 	replayed: Int!
 	at: String!
 }
+
+"""
+A command's acknowledgement (R4/R5, bc65c66c): its status, 201 appended or 200 a keyed repeat (Q7), and the id of
+the entry it minted. The MCP renders {entryId, type} from it and the request (FLMNT-SPEC-SRV-011, CQ-12).
+"""
+type Recorded {
+	status: Int!
+	entryId: ID!
+}
+
+type Services {
+	core: Answers!
+	engine: Answers!
+	mcp: Answers!
+	router: Answers!
+}
+
+"""
+One scoped part of a split (RecordSplit): its scope and its content.
+"""
+input SplitComponent {
+	scope: String!
+	content: String!
+}
+
+type Stores {
+	log: Answers!
+	graph: Answers!
+	cache: Answers!
+}
+
+"""
+A stream's metadata (FLMNT-SPEC-MEM-018, -019).
+"""
+type StreamMetadata {
+	streamId: ID!
+	projectId: ID!
+	streamName: String!
+	streamType: String!
+	topology: JSON!
+	version: Int!
+	entryCount: Int!
+	lastKeyframeVersion: Int!
+	tokenSizeTotal: Int!
+	lastWriteAt: String
+}
+
+union StreamMetadataAnswer = StreamMetadata | Absence
+
+type Streams {
+	items: [StreamMetadata!]!
+}
+
+union StreamsAnswer = Streams | Absence
 
 type Tool {
 	clientId: ID!
@@ -119,6 +445,47 @@ type Tool {
 	an ISO 8601 date-time; null when none is recorded.
 	"""
 	lastSeen: String
+}
+
+"""
+One author line's group: its sub and client id, both null for the entries written before actors existed.
+"""
+type ToolEntries {
+	sub: ID
+	clientId: ID
+	entries: [ToolEntry!]!
+}
+
+"""
+One entry of a group, as PerToolProvenance names it.
+"""
+type ToolEntry {
+	id: ID!
+	streamId: ID!
+	entryType: String!
+	timestamp: String!
+}
+
+"""
+Whether the host has declared its tunnel: true when the latest of tunnel.declared and tunnel.withdrawn is a
+declaration (TS-1).
+"""
+type TunnelStateAnswer {
+	declared: Boolean!
+}
+
+"""
+A live workspace (FLMNT-SPEC-WSP-004).
+"""
+type Workspace {
+	id: ID!
+	name: String!
+	by: ID!
+	at: String!
+}
+
+type WorkspaceList {
+	workspaces: [Workspace!]!
 }
 
 type WorkspaceLookup {

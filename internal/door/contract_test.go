@@ -17,11 +17,53 @@ import (
 // ways: a document the SDL does not accept fails, and an operation the SDL exports that no document sends
 // fails, unless it is named below with the ruling that keeps it out of this machine's CLI.
 var notSentFromHere = map[string]string{
-	"openConnection": "CD-3 (1a7c6dbc): a remote guest's setup reaches it through the host's MCP url, after the freeze",
+	"openConnection":       "CD-3 (1a7c6dbc): a remote guest's setup reaches it through the host's MCP url, after the freeze",
+	"issueConnectionToken": "FLMNT-SPEC-PRV-015 (MR-12): the MCP issues it for each request it forwards; the CLI presents the token it is given (SQ-1, 44fe5834)",
+	"tunnelState":          "TQ-1 (de1c73b8): FLMNT-SPEC-SRV-012's guard reads it; `connection tunnel on|off` issues only the commands (TN-3, 44fe5834)",
+	"healthStatus":         "FLMNT-SPEC-HLT-001: read by the node's health probe; EXT-05 names no CLI verb over it",
+	"listWorkspaces":       "FLMNT-SPEC-WSP-004, an MCP tool's read (MR-16); EXT-05 names no CLI verb over it",
+	"perToolProvenance":    "FLMNT-SPEC-PRV-008, an MCP tool's read; EXT-05 names no CLI verb over it",
+	"declareTunnel":        "until `connection tunnel on` lands on this branch (TN-3, 44fe5834)",
+	"withdrawTunnel":       "until `connection tunnel off` lands on this branch (TN-3, 44fe5834)",
+
+	"correctMistake":            memoryTool,
+	"createConversationStream":  memoryTool,
+	"createDomainStream":        memoryTool,
+	"createKeyframeStream":      memoryTool,
+	"createMetricsStream":       memoryTool,
+	"createMistakeStream":       memoryTool,
+	"createOperationalStream":   memoryTool,
+	"createPlanStream":          memoryTool,
+	"createProbesStream":        memoryTool,
+	"getStreamMetadata":         memoryTool,
+	"graphNeighbourhood":        memoryTool,
+	"listStreams":               memoryTool,
+	"peekStream":                memoryTool,
+	"readKeyframe":              memoryTool,
+	"readPlan":                  memoryTool,
+	"recordAttestation":         memoryTool,
+	"recordDecision":            memoryTool,
+	"recordExploration":         memoryTool,
+	"recordMetric":              memoryTool,
+	"recordMistake":             memoryTool,
+	"recordOperationalDecision": memoryTool,
+	"recordPlan":                memoryTool,
+	"recordSplit":               memoryTool,
+	"recordSupersession":        memoryTool,
+	"searchEvents":              memoryTool,
+	"sliceEvents":               memoryTool,
+	"writeKeyframe":             memoryTool,
 }
+
+// memoryTool is why a memory operation is not sent from here.
+const memoryTool = "a memory tool's (FLMNT-SPEC-SRV-001): the MCP issues it for its clients through the router; EXT-05 names no CLI verb over it"
 
 // The federation link is the router's business, and its directives are not declared in the SDL itself.
 var federationLink = regexp.MustCompile(`(?s)extend schema @link\(.*?\)\s*`)
+
+// federationImports declares the one imported directive the SDL uses on its fields, as the link's import
+// gives it (federation v2.5's Scope taken as a String): stripping the link would otherwise leave it undefined.
+const federationImports = "\ndirective @requiresScopes(scopes: [[String!]!]!) on FIELD_DEFINITION | OBJECT | INTERFACE | SCALAR | ENUM\n"
 
 func loadSDL(t *testing.T) *ast.Schema {
 	t.Helper()
@@ -29,7 +71,7 @@ func loadSDL(t *testing.T) *ast.Schema {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sdl := federationLink.ReplaceAllString(string(raw), "")
+	sdl := federationLink.ReplaceAllString(string(raw), "") + federationImports
 	schema, gerr := gqlparser.LoadSchema(&ast.Source{Name: "subgraph.graphql", Input: sdl})
 	if gerr != nil {
 		t.Fatalf("the vendored SDL does not load: %v", gerr)
