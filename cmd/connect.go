@@ -48,7 +48,7 @@ var connectCmd = &cobra.Command{
 		path, _ := connect.Path()
 		out := cmd.OutOrStdout()
 		fmt.Fprintf(out, "Recorded %s for %s, in %s (mode 0600).\n", origin, id.Sub, path)
-		fmt.Fprintln(out, "`flmnt setup` opens the connection with this code once flmnt serves a guest's setup through the host's url; nothing was sent.")
+		fmt.Fprintf(out, "Next: `flmnt setup --server-url %s` opens the connection with this code; nothing was sent.\n", origin)
 		return nil
 	},
 }

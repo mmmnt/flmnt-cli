@@ -124,3 +124,19 @@ func TestConnectRefusesHTTPToAHostThatIsNotLoopbackAndRecordsAnHTTPLoopbackURL(t
 		t.Fatalf("recorded %+v", hosts)
 	}
 }
+
+func TestConnectsClosingLineNamesTheSetupStepAndSaysNothingWasSent(t *testing.T) {
+	withIdentity(t, identity.Identity{Sub: "local_5f1c9b2e-3d4a-4b6c-8e7f-9a0b1c2d3e4f"}, nil)
+	out, stderr, err := runDoorVerb(t, "", "connect", "--server-url", "https://fieldnotes.tunnel.example/mcp", "--code", "QQBK4-9HFXD-Q9AA7-FWCSV")
+	if err != nil {
+		t.Fatalf("%v: %s", err, stderr)
+	}
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	last := lines[len(lines)-1]
+	if !strings.Contains(last, "flmnt setup --server-url https://fieldnotes.tunnel.example") || !strings.Contains(last, "nothing was sent") {
+		t.Fatalf("closing line: %q", last)
+	}
+	if strings.Contains(out, "QQBK4") {
+		t.Fatalf("the code was printed: %q", out)
+	}
+}
