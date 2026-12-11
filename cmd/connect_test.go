@@ -106,3 +106,21 @@ func TestConnectRefusesAURLWithAnotherPathAQueryAFragmentOrUserinfoNamingThePart
 		}
 	}
 }
+
+func TestConnectRefusesHTTPToAHostThatIsNotLoopbackAndRecordsAnHTTPLoopbackURL(t *testing.T) {
+	withIdentity(t, identity.Identity{Sub: "local_5f1c9b2e-3d4a-4b6c-8e7f-9a0b1c2d3e4f"}, nil)
+	_, stderr, err := runDoorVerb(t, "", "connect", "--server-url", "http://fieldnotes.tunnel.example/mcp", "--code", "QQBK4-9HFXD-Q9AA7-FWCSV")
+	if !errors.Is(err, errReported) || !strings.Contains(stderr, "https") {
+		t.Fatalf("%v: %q", err, stderr)
+	}
+	if hosts, _ := connect.Load(); len(hosts) != 0 {
+		t.Fatalf("recorded %+v", hosts)
+	}
+	_, stderr, err = runDoorVerb(t, "", "connect", "--server-url", "http://127.0.0.1:8000/mcp", "--code", "QQBK4-9HFXD-Q9AA7-FWCSV")
+	if err != nil {
+		t.Fatalf("%v: %s", err, stderr)
+	}
+	if hosts, _ := connect.Load(); len(hosts) != 1 || hosts[0].ServerURL != "http://127.0.0.1:8000" {
+		t.Fatalf("recorded %+v", hosts)
+	}
+}
