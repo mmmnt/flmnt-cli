@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"errors"
+	"os"
 	"strings"
 	"testing"
 
@@ -78,5 +79,19 @@ func TestTunnelJSONIsTheDoorsAcknowledgement(t *testing.T) {
 	out, stderr, err := runDoorVerb(t, "", "connection", "tunnel", "off", "--json", "--graphql-endpoint", endpoint)
 	if err != nil || out != "{\n  \"status\": 200\n}\n" {
 		t.Fatalf("%v: %q %s", err, out, stderr)
+	}
+}
+
+func TestTunnelOnWritesNoFileOnThisMachine(t *testing.T) {
+	endpoint, _ := fakeRouter(t, `{"data":{"declareTunnel":{"status":201}}}`)
+	if _, stderr, err := runDoorVerb(t, "", "connection", "tunnel", "on", "--graphql-endpoint", endpoint); err != nil {
+		t.Fatalf("%v: %s", err, stderr)
+	}
+	cwd, _ := os.Getwd()
+	for _, dir := range []string{cwd, os.Getenv("HOME")} {
+		entries, err := os.ReadDir(dir)
+		if err != nil || len(entries) != 0 {
+			t.Fatalf("%s holds %v (%v): `flmnt setup` is the one writer of a tool's url (TN-3)", dir, entries, err)
+		}
 	}
 }
