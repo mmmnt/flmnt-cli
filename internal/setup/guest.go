@@ -2,7 +2,9 @@ package setup
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -50,10 +52,10 @@ func WriteGuest(dir, origin, token string) error {
 		document[k] = v
 	}
 	document["mcpServers"] = servers
-	if err := writeJSON(mcpPath, document); err != nil {
+	if err := os.Chmod(mcpPath, 0o600); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	if err := os.Chmod(mcpPath, 0o600); err != nil {
+	if err := writeJSONMode(mcpPath, document, 0o600); err != nil {
 		return err
 	}
 	settings := map[string]any{}

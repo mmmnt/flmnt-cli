@@ -595,6 +595,11 @@ func writeSettingsLocalJSON(dir string, cfg Config, current map[string]any) erro
 // (CRLF stays CRLF) and its trailing newline, or its lack of one; a new file has none. A file whose
 // bytes would not change is not written at all.
 func writeJSON(path string, v any) error {
+	return writeJSONMode(path, v, 0644)
+}
+
+// writeJSONMode is writeJSON with the mode a new file is created with.
+func writeJSONMode(path string, v any, mode os.FileMode) error {
 	data, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		return err
@@ -613,7 +618,7 @@ func writeJSON(path string, v any) error {
 			data = append(data, eol...)
 		}
 	}
-	return writeIfChanged(path, data, 0644)
+	return writeIfChanged(path, data, mode)
 }
 
 // writeIfChanged writes data to path unless the file already holds exactly those bytes.
