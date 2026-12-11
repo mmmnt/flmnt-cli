@@ -107,3 +107,20 @@ func TestGuestSetupWithNoLocalIdentityIsRefusedAndSendsAndWritesNothing(t *testi
 		t.Fatalf("written: %v", names)
 	}
 }
+
+func TestGuestSetupWithAProjectOrACorpusProjectIsAUsageErrorAndSendsAndWritesNothing(t *testing.T) {
+	withIdentity(t, identity.Identity{Sub: guestSub}, nil)
+	for _, flag := range []string{"--project", "--corpus-project"} {
+		host := newFakeHost(t, 201, `{"connectionId":"c","token":"t"}`)
+		dir, _, stderr, err := setupAsGuest(t, host.origin, nil, flag, "lab book")
+		if err == nil || !strings.Contains(err.Error()+stderr, flag) {
+			t.Fatalf("%s: %v: %q", flag, err, stderr)
+		}
+		if host.calls() != 0 {
+			t.Fatalf("%s: the host was called %d times", flag, host.calls())
+		}
+		if names := entries(t, dir); len(names) != 0 {
+			t.Fatalf("%s: written: %v", flag, names)
+		}
+	}
+}

@@ -1,6 +1,8 @@
 package cmd
 
 import (
+	"fmt"
+
 	"github.com/mmmnt/flmnt-cli/v2/internal/apiclient"
 	"github.com/mmmnt/flmnt-cli/v2/internal/connect"
 	"github.com/spf13/cobra"
@@ -21,6 +23,11 @@ func runGuestSetup(cmd *cobra.Command, host connect.Host) error {
 	id, err := identityLoad()
 	if err != nil || id.Sub == "" {
 		return reportDoorError(cmd, localIdentityRequired())
+	}
+	for _, flag := range []string{"project", "corpus-project"} {
+		if cmd.Flags().Changed(flag) {
+			return fmt.Errorf("--%s is not taken by a guest's setup: the invite fixes the workspace, so the entry names none (GS-3)", flag)
+		}
 	}
 	return nil
 }
