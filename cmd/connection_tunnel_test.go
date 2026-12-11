@@ -45,3 +45,11 @@ func TestTunnelOffWithdrawsTheTunnelThroughWithdrawTunnel(t *testing.T) {
 		t.Fatalf("%q", out)
 	}
 }
+
+func TestTunnelOffWithNoTunnelDeclaredSaysThereIsNothingToDo(t *testing.T) {
+	endpoint, _ := fakeRouter(t, `{"data":{"withdrawTunnel":{"status":200}}}`)
+	out, stderr, err := runDoorVerb(t, "", "connection", "tunnel", "off", "--graphql-endpoint", endpoint)
+	if err != nil || out != "Nothing to do: no tunnel is declared.\n" {
+		t.Fatalf("%v: %q %s", err, out, stderr)
+	}
+}
