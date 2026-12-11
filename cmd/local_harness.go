@@ -33,7 +33,8 @@ func runCompose(cmd *cobra.Command, args []string) error {
 	}
 	c := exec.Command("docker", argv...)
 	c.Dir = dir
-	c.Env = append(os.Environ(), "FLMNT_VOLUMES="+volumes)
+	// A checkout's compose files read FLMNT_VOLUMES; flmnt's own compose.yaml reads FLMNT_VOLUMES_PATH.
+	c.Env = append(os.Environ(), "FLMNT_VOLUMES="+volumes, "FLMNT_VOLUMES_PATH="+volumes)
 	c.Stdin, c.Stdout, c.Stderr = cmd.InOrStdin(), cmd.OutOrStdout(), cmd.ErrOrStderr()
 	return c.Run()
 }

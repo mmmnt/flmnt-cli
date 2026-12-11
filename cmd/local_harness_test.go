@@ -10,11 +10,14 @@ import (
 
 // runLocalHarness runs `flmnt local <args>` in a checkout holding cfg, with a stub docker on PATH
 // that prints the volumes path it was given and its arguments.
+// dockerStub is the stub docker runLocalHarness puts on PATH.
+var dockerStub = "#!/bin/sh\necho \"$FLMNT_VOLUMES|$*\"\n"
+
 func runLocalHarness(t *testing.T, cfg string, args ...string) (string, string, error) {
 	t.Helper()
 	home, project, bin := t.TempDir(), t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)
-	if err := os.WriteFile(filepath.Join(bin, "docker"), []byte("#!/bin/sh\necho \"$FLMNT_VOLUMES|$*\"\n"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, "docker"), []byte(dockerStub), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -75,5 +78,18 @@ func TestLocalUpRefusesWhenThereIsNoHarnessToRun(t *testing.T) {
 	out, _, err := runLocalHarness(t, `{}`, "up")
 	if err == nil || out != "" || !strings.Contains(err.Error(), "compose_files") {
 		t.Fatalf("local up with no harness: %q (%v)", out, err)
+	}
+}
+
+// flmnt's own compose.yaml names the volumes path FLMNT_VOLUMES_PATH (its secrets refuse to render without it); a
+// checkout's compose files read FLMNT_VOLUMES. Both are given the same path.
+func TestLocalUpGivesTheVolumesPathUnderBothNamesTheComposeFilesRead(t *testing.T) {
+	stub := dockerStub
+	dockerStub = "#!/bin/sh\necho \"$FLMNT_VOLUMES|$FLMNT_VOLUMES_PATH\"\n"
+	t.Cleanup(func() { dockerStub = stub })
+	t.Setenv("FLMNT_VOLUMES_PATH", "")
+	out, _, err := runLocalHarness(t, `{"compose_files":["compose.yaml"],"volumes_path":"/data/flmnt"}`, "up")
+	if err != nil || out != "/data/flmnt|/data/flmnt\n" {
+		t.Fatalf("docker got %q (%v)", out, err)
 	}
 }
