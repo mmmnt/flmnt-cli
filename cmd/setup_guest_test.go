@@ -1,0 +1,109 @@
+package cmd
+
+import (
+	"bytes"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/mmmnt/flmnt-cli/v2/internal/connect"
+	"github.com/mmmnt/flmnt-cli/v2/internal/identity"
+)
+
+const (
+	guestSub  = "local_9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f"
+	guestCode = "ABCDE-FGHJK-MNPQR-STVWX"
+)
+
+// fakeHost stands for a host's published MCP url: it answers every request with status and body and keeps
+// each request it was sent.
+type fakeHost struct {
+	origin   string
+	mu       sync.Mutex
+	requests []*http.Request
+	bodies   []string
+}
+
+func newFakeHost(t *testing.T, status int, body string) *fakeHost {
+	t.Helper()
+	h := &fakeHost{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		h.mu.Lock()
+		h.requests = append(h.requests, r)
+		h.bodies = append(h.bodies, string(raw))
+		h.mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		_, _ = io.WriteString(w, body)
+	}))
+	t.Cleanup(srv.Close)
+	h.origin = srv.URL
+	return h
+}
+
+func (h *fakeHost) calls() int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return len(h.requests)
+}
+
+// setupAsGuest runs `flmnt setup` in a fresh project directory on a machine that has connected to origin with
+// guestCode. prep runs in that directory first.
+func setupAsGuest(t *testing.T, origin string, prep func(dir string), args ...string) (dir, stdout, stderr string, err error) {
+	t.Helper()
+	t.Setenv("HOME", t.TempDir())
+	dir = t.TempDir()
+	t.Chdir(dir)
+	t.Setenv("FLMNT_GRAPHQL_ENDPOINT", "")
+	t.Setenv("FILAMENT_GRAPHQL_ENDPOINT", "")
+	t.Setenv("FLMNT_SERVER_URL", "")
+	t.Setenv("QUORUM_SERVER_URL", "")
+	if err := connect.Record(connect.Host{ServerURL: origin, Code: guestCode}); err != nil {
+		t.Fatal(err)
+	}
+	if prep != nil {
+		prep(dir)
+	}
+	resetFlags(rootCmd)
+	resetFlags(setupCmd)
+	var out, errb bytes.Buffer
+	rootCmd.SetOut(&out)
+	rootCmd.SetErr(&errb)
+	rootCmd.SetArgs(append([]string{"setup", "--server-url", origin}, args...))
+	err = rootCmd.Execute()
+	return dir, out.String(), errb.String(), err
+}
+
+func entries(t *testing.T, dir string) []string {
+	t.Helper()
+	des, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := []string{}
+	for _, de := range des {
+		names = append(names, de.Name())
+	}
+	return names
+}
+
+func TestGuestSetupWithNoLocalIdentityIsRefusedAndSendsAndWritesNothing(t *testing.T) {
+	withIdentity(t, identity.Identity{}, errors.New("no local identity"))
+	host := newFakeHost(t, 201, `{"connectionId":"c","token":"t"}`)
+	dir, _, stderr, err := setupAsGuest(t, host.origin, nil)
+	if !errors.Is(err, errReported) || !strings.HasPrefix(stderr, "LOCAL_IDENTITY_REQUIRED: ") {
+		t.Fatalf("%v: %q", err, stderr)
+	}
+	if host.calls() != 0 {
+		t.Fatalf("the host was called %d times", host.calls())
+	}
+	if names := entries(t, dir); len(names) != 0 {
+		t.Fatalf("written: %v", names)
+	}
+}

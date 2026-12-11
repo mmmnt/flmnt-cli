@@ -25,6 +25,11 @@ var setupCmd = &cobra.Command{
 		proxyPort, _ := cmd.Flags().GetInt("proxy-port")
 		project, _ := cmd.Flags().GetString("project")
 		proxy, _ := cmd.Flags().GetBool("proxy")
+		if host, ok, err := recordedHost(serverURL); err != nil {
+			return err
+		} else if ok {
+			return runGuestSetup(cmd, host)
+		}
 		if project == "" {
 			return errors.New(`required flag(s) "project" not set`)
 		}

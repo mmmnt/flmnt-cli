@@ -104,3 +104,17 @@ func Record(host Host) error {
 	}
 	return os.Chmod(path, 0o600)
 }
+
+// Find is the host recorded for origin, if any.
+func Find(origin string) (Host, bool, error) {
+	hosts, err := Load()
+	if err != nil {
+		return Host{}, false, err
+	}
+	for _, h := range hosts {
+		if h.ServerURL == origin {
+			return h, true, nil
+		}
+	}
+	return Host{}, false, nil
+}
