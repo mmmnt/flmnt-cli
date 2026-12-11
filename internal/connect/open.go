@@ -57,6 +57,9 @@ func Open(origin string, opening Opening) (Opened, error) {
 		if resp.StatusCode == http.StatusServiceUnavailable && json.Unmarshal(answer, &f) == nil && f.Retryable {
 			return Opened{}, fmt.Errorf("%s; nothing was opened, so try again", f.Error)
 		}
+		if resp.StatusCode == http.StatusBadRequest && json.Unmarshal(answer, &f) == nil {
+			return Opened{}, fmt.Errorf("the host refused the request as malformed (%s): a defect of this CLI, not of your code; please report it", f.Error)
+		}
 	}
 	var opened Opened
 	err = json.Unmarshal(answer, &opened)

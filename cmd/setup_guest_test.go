@@ -301,3 +301,13 @@ func TestAGuestSetupAnswered503SaysItCanBeRetriedExitsNonZeroAndWritesNothing(t 
 	}
 	assertGuestWroteNothing(t, dir)
 }
+
+func TestAGuestSetupAnswered400SaysTheCLISentAMalformedRequestExitsNonZeroAndWritesNothing(t *testing.T) {
+	withIdentity(t, identity.Identity{Sub: guestSub}, nil)
+	host := newFakeHost(t, 400, `{"error":"the body names a field the route does not take: workspace","retryable":false}`)
+	dir, _, stderr, err := setupAsGuest(t, host.origin, keepAnEmptyMCPJSON)
+	if !errors.Is(err, errReported) || !strings.Contains(stderr, "malformed") || !strings.Contains(stderr, "the body names a field the route does not take: workspace") {
+		t.Fatalf("%v: %q", err, stderr)
+	}
+	assertGuestWroteNothing(t, dir)
+}
