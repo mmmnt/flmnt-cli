@@ -87,6 +87,7 @@ flmnt connection invite --workspace <name|id> [--role read|write]   # mint a one
 flmnt connection list                                               # who is connected, by person and tool
 flmnt connection role <handle> read|write                           # change a person's role
 flmnt connection delete <handle> [--client <id>] [--yes]            # end a person, or one tool
+flmnt connection tunnel on|off                                      # declare or withdraw this machine's tunnel
 flmnt local parity [--workspace <name|id>]                          # the parity of the latest finished rebuild
 flmnt local progress [--workspace <name|id>]                        # how many entries it replayed
 flmnt local approve <code> [--yes]                                  # approve a pending sign-in on the local broker

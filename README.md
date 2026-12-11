@@ -186,6 +186,7 @@ flmnt connection invite --workspace <name or id> [--role read|write]   # mint a 
 flmnt connection list                                                  # who is connected: one block per person, one row per tool
 flmnt connection role <sub | invite id | connection id> read|write    # change a person's role
 flmnt connection delete <sub | invite id> [--client <client id>]      # end the person (their code and every connection), or with --client one tool
+flmnt connection tunnel on|off                                         # declare or withdraw this machine's tunnel, so an invited guest can connect through it
 flmnt local parity [--workspace <name or id>]                         # the parity of the workspace's latest finished rebuild
 flmnt local progress [--workspace <name or id>]                       # how many entries that rebuild replayed
 ```
@@ -196,7 +197,10 @@ resolved by name or id; `local parity` and `local progress` default to `.flmnt.j
 then the active workspace. An invite sends one idempotency key per invocation and reuses it if the CLI
 must send again, so an invite that already landed prints "already issued" and no code. `connection
 delete` asks first on a terminal; `--yes` skips the question, and without a terminal it is refused
-unless `--yes` is given. Every verb takes `--json` for the door's answer as it is.
+unless `--yes` is given. `connection tunnel on` tells flmnt a tunnel (such as ngrok) now reaches this
+machine, so an invited guest's `flmnt setup` is admitted; it changes no file, and flmnt opens or closes
+nothing on the network itself. `off` withdraws it, and a guest's setup is refused `TUNNEL_NOT_DECLARED`
+until it is declared again. Every verb takes `--json` for the door's answer as it is.
 
 An answer prints on stdout and exits 0; a read that finds nothing prints its detail and exits 0 too,
 since an absence is data. A refusal prints on stderr and exits 1, as the door sent it:
@@ -306,6 +310,7 @@ flmnt connection invite --workspace <name|id> [--role read|write]   # mint a one
 flmnt connection list                                               # who is connected, by person and tool
 flmnt connection role <handle> read|write                           # change a person's role
 flmnt connection delete <handle> [--client <id>] [--yes]            # end a person, or one tool
+flmnt connection tunnel on|off                                      # declare or withdraw this machine's tunnel
 flmnt connect --server-url <url> --code <code>                      # the guest: record a host and its code for setup
 
 # Workspaces
