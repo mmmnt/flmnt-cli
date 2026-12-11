@@ -25,6 +25,9 @@ var setupCmd = &cobra.Command{
 		proxyPort, _ := cmd.Flags().GetInt("proxy-port")
 		project, _ := cmd.Flags().GetString("project")
 		proxy, _ := cmd.Flags().GetBool("proxy")
+		if project == "" {
+			return errors.New(`required flag(s) "project" not set`)
+		}
 
 		if err := setup.CheckConfigs(""); err != nil {
 			return err
@@ -198,7 +201,7 @@ func resolveProjectWith(flag, pinned string, byName func(string) (string, error)
 
 func init() {
 	setupCmd.Flags().String("server-url", "", "flmnt server URL (required)")
-	setupCmd.Flags().String("project", "", "workspace name or id this repo records into (used by brief, derive, gate and record) (required)")
+	setupCmd.Flags().String("project", "", "workspace name or id this repo records into (used by brief, derive, gate and record) (required) — except for a host you connected to with `flmnt connect`, which takes none")
 	setupCmd.Flags().String("corpus-project", "", "workspace name or id holding a doctrine corpus; given, SessionStart refreshes `flmnt corpus` from it")
 	setupCmd.Flags().Bool("proxy", false, "wire the local-proxy entry (run `flmnt proxy`) instead of the direct OAuth entry — for CI / non-OAuth clients")
 	setupCmd.Flags().Int("proxy-port", 9876, "Local proxy port (used with --proxy)")
@@ -206,6 +209,6 @@ func init() {
 	// Required, because the fallback it replaces was silent: a repo with no project_id resolved to
 	// the machine-wide ACTIVE workspace, so whichever repo you set up last decided where every other
 	// repo's sessions were recorded. quorum's sessions were written into howie for a day that way.
-	_ = setupCmd.MarkFlagRequired("project")
+	// It is enforced in the run, not by cobra, because a guest's setup takes none (GS-3, 4933b237).
 	rootCmd.AddCommand(setupCmd)
 }

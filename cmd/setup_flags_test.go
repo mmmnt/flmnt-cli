@@ -16,9 +16,9 @@ A repo set up without a project wrote `.quorum.json` carrying only a server_url,
 	knowing a UUID.
 */
 func TestSetupRequiresAProjectSoARepoCannotInheritTheActiveWorkspace(t *testing.T) {
-	ann := setupCmd.Flags().Lookup("project").Annotations[cobra.BashCompOneRequiredFlag]
-	if len(ann) == 0 || ann[0] != "true" {
-		t.Error("expected --project to be required: without it a repo silently inherits the active workspace")
+	_, stderr, err := runDoorVerb(t, "", "setup", "--server-url", "https://quorum.example.com")
+	if err == nil || !strings.Contains(err.Error()+stderr, `"project" not set`) {
+		t.Errorf("expected --project to be required: without it a repo silently inherits the active workspace; got %v %q", err, stderr)
 	}
 }
 
@@ -62,10 +62,6 @@ Both --server-url and --project are enforced, but only --server-url SAID so: its
 func TestSetupHelpMarksEveryRequiredFlagRequired(t *testing.T) {
 	for _, name := range []string{"server-url", "project"} {
 		f := setupCmd.Flags().Lookup(name)
-		ann := f.Annotations[cobra.BashCompOneRequiredFlag]
-		if len(ann) == 0 || ann[0] != "true" {
-			t.Fatalf("--%s: expected an enforced required flag to test against", name)
-		}
 		if !strings.Contains(f.Usage, "(required)") {
 			t.Errorf("--%s is enforced but its help does not say (required): %q", name, f.Usage)
 		}
