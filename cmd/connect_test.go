@@ -57,7 +57,7 @@ func TestConnectRecordsTheHostAndTheCodeAt0600AndSendsNothing(t *testing.T) {
 		t.Fatalf("connect made %d network calls", calls.Load())
 	}
 	hosts, _ := connect.Load()
-	if len(hosts) != 1 || hosts[0].ServerURL != host || hosts[0].Code != "QQBK4-9HFXD-Q9AA7-FWCSV" {
+	if len(hosts) != 1 || hosts[0].ServerURL != strings.TrimSuffix(host, "/mcp") || hosts[0].Code != "QQBK4-9HFXD-Q9AA7-FWCSV" {
 		t.Fatalf("recorded %+v", hosts)
 	}
 	path, _ := connect.Path()
@@ -74,5 +74,17 @@ func TestConnectNeedsBothTheURLAndTheCode(t *testing.T) {
 	_, stderr, err := runDoorVerb(t, "", "connect", "--server-url", "https://host.example/mcp")
 	if !errors.Is(err, errReported) || !strings.Contains(stderr, "--code") {
 		t.Fatalf("%v: %s", err, stderr)
+	}
+}
+
+func TestConnectRecordsATrailingMcpOrSlashAsItsOrigin(t *testing.T) {
+	withIdentity(t, identity.Identity{Sub: "local_5f1c9b2e-3d4a-4b6c-8e7f-9a0b1c2d3e4f"}, nil)
+	_, stderr, err := runDoorVerb(t, "", "connect", "--server-url", "https://fieldnotes.tunnel.example/mcp/", "--code", "QQBK4-9HFXD-Q9AA7-FWCSV")
+	if err != nil {
+		t.Fatalf("%v: %s", err, stderr)
+	}
+	hosts, _ := connect.Load()
+	if len(hosts) != 1 || hosts[0].ServerURL != "https://fieldnotes.tunnel.example" {
+		t.Fatalf("recorded %+v", hosts)
 	}
 }

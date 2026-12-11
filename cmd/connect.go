@@ -38,12 +38,16 @@ var connectCmd = &cobra.Command{
 				Details: map[string]any{},
 			})
 		}
-		if err := connectRecord(connect.Host{ServerURL: serverURL, Code: code}); err != nil {
+		origin, err := connect.Origin(serverURL)
+		if err != nil {
+			return reportDoorError(cmd, err)
+		}
+		if err := connectRecord(connect.Host{ServerURL: origin, Code: code}); err != nil {
 			return reportDoorError(cmd, fmt.Errorf("recording the host: %w", err))
 		}
 		path, _ := connect.Path()
 		out := cmd.OutOrStdout()
-		fmt.Fprintf(out, "Recorded %s for %s, in %s (mode 0600).\n", serverURL, id.Sub, path)
+		fmt.Fprintf(out, "Recorded %s for %s, in %s (mode 0600).\n", origin, id.Sub, path)
 		fmt.Fprintln(out, "`flmnt setup` opens the connection with this code once flmnt serves a guest's setup through the host's url; nothing was sent.")
 		return nil
 	},
