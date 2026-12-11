@@ -31,6 +31,9 @@ var connectionTunnelCmd = doorCommand(&cobra.Command{
 		if err != nil {
 			return reportDoorError(cmd, err)
 		}
+		if wantsJSON(cmd) {
+			return printJSON(cmd.OutOrStdout(), ack)
+		}
 		if ack.Status == 200 {
 			fmt.Fprintln(cmd.OutOrStdout(), act.unchanged)
 			return nil

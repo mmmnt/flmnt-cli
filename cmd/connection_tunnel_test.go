@@ -72,3 +72,11 @@ func TestATunnelRefusalPassesThroughAndPrintsNothingOnStdout(t *testing.T) {
 		t.Fatalf("%v: %q %q", err, out, stderr)
 	}
 }
+
+func TestTunnelJSONIsTheDoorsAcknowledgement(t *testing.T) {
+	endpoint, _ := fakeRouter(t, `{"data":{"withdrawTunnel":{"status":200}}}`)
+	out, stderr, err := runDoorVerb(t, "", "connection", "tunnel", "off", "--json", "--graphql-endpoint", endpoint)
+	if err != nil || out != "{\n  \"status\": 200\n}\n" {
+		t.Fatalf("%v: %q %s", err, out, stderr)
+	}
+}
