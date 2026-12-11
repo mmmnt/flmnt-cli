@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"reflect"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -75,6 +76,7 @@ func setupAsGuest(t *testing.T, origin string, prep func(dir string), args ...st
 	}
 	resetFlags(rootCmd)
 	resetFlags(setupCmd)
+	t.Cleanup(func() { setupCmd.SilenceErrors = false })
 	var out, errb bytes.Buffer
 	rootCmd.SetOut(&out)
 	rootCmd.SetErr(&errb)
@@ -255,5 +257,25 @@ func TestAGuestSetupRerunReplacesTheEntrysCredentialAndKeepsOneEntry(t *testing.
 	_ = json.Unmarshal(raw, &mcp)
 	if len(mcp.MCPServers) != 1 || mcp.MCPServers["flmnt-127-0-0-1"]["url"] != host.origin+"/c/second/mcp" {
 		t.Fatalf("%s", raw)
+	}
+}
+
+func TestAGuestSetupRefusalPrintsItsCodeDetailAndRemedyExitsNonZeroAndLeavesMCPJSONUnchanged(t *testing.T) {
+	withIdentity(t, identity.Identity{Sub: guestSub}, nil)
+	for code, status := range map[string]int{"TUNNEL_NOT_DECLARED": 403, "INVITE_CODE_INVALID": 403, "LOCAL_IDENTITY_REQUIRED": 422, "ACTOR_NOT_ACCEPTED": 403} {
+		body := `{"code":"` + code + `","detail":"the detail of ` + code + `","remedy":"the remedy of ` + code + `","status":` + strconv.Itoa(status) + `,"context":"Provenance","details":{}}`
+		host := newFakeHost(t, status, body)
+		_, _, stderr, err := setupAsGuest(t, host.origin, func(dir string) {
+			_ = os.WriteFile(".mcp.json", []byte("{}\n"), 0o644)
+		})
+		if !errors.Is(err, errReported) || stderr != code+": the detail of "+code+"\nremedy: the remedy of "+code+"\n" {
+			t.Fatalf("%s: %v: %q", code, err, stderr)
+		}
+		if raw, _ := os.ReadFile(".mcp.json"); string(raw) != "{}\n" {
+			t.Fatalf("%s: .mcp.json changed: %q", code, raw)
+		}
+		if _, err := os.Stat(".claude"); err == nil {
+			t.Fatalf("%s: .claude was written", code)
+		}
 	}
 }

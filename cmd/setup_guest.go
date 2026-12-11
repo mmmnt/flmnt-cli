@@ -26,13 +26,14 @@ func recordedHost(serverURL string) (connect.Host, bool, error) {
 
 // runGuestSetup is `flmnt setup` for a host this machine connected to (GQ-9; FLMNT-SPEC-SRV-012's CLI side).
 func runGuestSetup(cmd *cobra.Command, host connect.Host) error {
+	cmd.SilenceErrors = true
 	id, err := identityLoad()
 	if err != nil || id.Sub == "" {
 		return reportDoorError(cmd, localIdentityRequired())
 	}
 	for _, flag := range []string{"project", "corpus-project"} {
 		if cmd.Flags().Changed(flag) {
-			return fmt.Errorf("--%s is not taken by a guest's setup: the invite fixes the workspace, so the entry names none (GS-3)", flag)
+			return reportDoorError(cmd, fmt.Errorf("--%s is not taken by a guest's setup: the invite fixes the workspace, so the entry names none (GS-3)", flag))
 		}
 	}
 	if setup.MCPJSONTracked("") {

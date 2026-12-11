@@ -3,8 +3,10 @@ package connect
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"net/http"
 
+	"github.com/mmmnt/flmnt-cli/v2/internal/apiclient"
 	"github.com/mmmnt/flmnt-cli/v2/internal/httpx"
 )
 
@@ -41,7 +43,30 @@ func Open(origin string, opening Opening) (Opened, error) {
 		return Opened{}, err
 	}
 	defer resp.Body.Close()
+	answer, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer))
+	if err != nil {
+		return Opened{}, err
+	}
+	if resp.StatusCode != http.StatusCreated {
+		var r refusal
+		if json.Unmarshal(answer, &r) == nil && r.Code != "" {
+			return Opened{}, &apiclient.Refusal{Message: r.Code, Code: r.Code, Detail: r.Detail, Remedy: r.Remedy, Status: r.Status, Context: r.Context, Details: r.Details}
+		}
+	}
 	var opened Opened
-	err = json.NewDecoder(resp.Body).Decode(&opened)
+	err = json.Unmarshal(answer, &opened)
 	return opened, err
+}
+
+// maxAnswer bounds what the CLI reads of the route's answer.
+const maxAnswer = 1 << 20
+
+// refusal is FLMNT-ADR-003 §1's HTTP body, a refusal under its own status, passed through unchanged.
+type refusal struct {
+	Code    string         `json:"code"`
+	Detail  string         `json:"detail"`
+	Remedy  string         `json:"remedy"`
+	Status  int            `json:"status"`
+	Context string         `json:"context"`
+	Details map[string]any `json:"details"`
 }
