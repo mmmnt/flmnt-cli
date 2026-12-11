@@ -1,7 +1,8 @@
 // Package connect keeps the hosts this machine connected to with `flmnt connect`: for each, the host's
 // url and the code its host gave. A connect is a CLI step and issues no domain command (PRD §7.5); the
-// guest's later `flmnt setup` opens the connection with the code. The file holds a secret until then, so
-// it is written with mode 0600 in a 0700 directory, always (the founder, CL-6).
+// guest's later `flmnt setup` opens the connection with the code (Open), and keeps it for a re-run or a second
+// tool to reconnect with (GS-5). The file holds a secret, so it is written with mode 0600 in a 0700 directory,
+// always (the founder, CL-6).
 package connect
 
 import (

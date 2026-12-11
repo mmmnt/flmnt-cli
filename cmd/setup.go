@@ -19,7 +19,10 @@ var setupCmd = &cobra.Command{
 		".claude/settings.local.json, the slash-command catalog in .claude/commands/, and the nudge/gate\n" +
 		"scripts in .claude/flmnt-hooks/. SessionStart runs `flmnt session-start`, which makes sure the\n" +
 		"session's keyframe stream exists and names it; UserPromptSubmit runs `flmnt gate`. Hooks and\n" +
-		".mcp.json servers setup did not write are kept. Idempotent — safe to re-run.",
+		".mcp.json servers setup did not write are kept. Idempotent — safe to re-run.\n\n" +
+		"For a host you connected to with `flmnt connect`, give its url and no --project: setup opens this\n" +
+		"machine's connection for Claude Code through the host's guest connect route and writes only the\n" +
+		"flmnt-<host> entry (its credential in the url, .mcp.json mode 0600) and its tool permissions.",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		serverURL, _ := cmd.Flags().GetString("server-url")
 		proxyPort, _ := cmd.Flags().GetInt("proxy-port")

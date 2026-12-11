@@ -11,10 +11,11 @@ import (
 var connectRecord = connect.Record
 
 // connectCmd is the guest's step toward another person's flmnt (PRD §6.2, §7.5): it records the host's
-// url and the code the host gave, for `flmnt setup` to open the connection with. It is a CLI step, not a
+// origin and the code the host gave, for `flmnt setup` to open the connection with. It is a CLI step, not a
 // command, and makes no network call; a machine with no local identity is refused LOCAL_IDENTITY_REQUIRED
-// first (the founder, CL-6). A remote guest's `setup` reaches the host through the host's MCP url by a
-// relay that lands after the freeze (CD-3); until then the recorded code waits.
+// first (the founder, CL-6). The url is kept as its origin, and refused if it is anything else or plain http
+// to another machine (GS-1, 4933b237). The guest's `setup --server-url <origin>` then opens the connection
+// through the host's guest connect route, POST <origin>/connect (FLMNT-SPEC-SRV-012; GQ-9).
 var connectCmd = &cobra.Command{
 	Use:           "connect --server-url <the host's url> --code <code>",
 	Short:         "Record another person's flmnt and the code they gave you, for flmnt setup",
