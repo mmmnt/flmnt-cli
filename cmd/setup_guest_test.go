@@ -355,3 +355,38 @@ func TestAGuestSetupNamesTheEntryAndTheOriginAndNeverPrintsTheCodeTheTokenOrTheE
 		}
 	}
 }
+
+func TestASetupWhoseURLMatchesNoRecordedHostIsTheHostsOwnSetupAsBefore(t *testing.T) {
+	withIdentity(t, identity.Identity{Sub: guestSub}, nil)
+	host := newFakeHost(t, 201, `{"connectionId":"c","token":"t"}`)
+	t.Setenv("HOME", t.TempDir())
+	t.Chdir(t.TempDir())
+	t.Setenv("FLMNT_GRAPHQL_ENDPOINT", "")
+	t.Setenv("FLMNT_SERVER_URL", "")
+	if err := connect.Record(connect.Host{ServerURL: host.origin, Code: guestCode}); err != nil {
+		t.Fatal(err)
+	}
+	resetFlags(rootCmd)
+	resetFlags(setupCmd)
+	var out, errb bytes.Buffer
+	rootCmd.SetOut(&out)
+	rootCmd.SetErr(&errb)
+	rootCmd.SetArgs([]string{"setup", "--server-url", "http://127.0.0.1:1/mcp", "--project", "6f9619ff-8b86-4d11-b42d-00c04fc964ff"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("%v: %s", err, errb.String())
+	}
+	if host.calls() != 0 {
+		t.Fatalf("the recorded host was called %d times", host.calls())
+	}
+	raw, _ := os.ReadFile(".mcp.json")
+	var mcp struct {
+		MCPServers map[string]map[string]string `json:"mcpServers"`
+	}
+	_ = json.Unmarshal(raw, &mcp)
+	if len(mcp.MCPServers) != 1 || mcp.MCPServers["flmnt"]["url"] != "http://127.0.0.1:1/mcp" {
+		t.Fatalf(".mcp.json: %s", raw)
+	}
+	if _, err := os.Stat(".flmnt.json"); err != nil {
+		t.Fatalf("the host's setup wrote no .flmnt.json: %v", err)
+	}
+}
