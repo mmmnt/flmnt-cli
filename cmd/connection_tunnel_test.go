@@ -64,3 +64,11 @@ func TestTunnelTakesOnlyOnOrOffAndSendsNothingOtherwise(t *testing.T) {
 		}
 	}
 }
+
+func TestATunnelRefusalPassesThroughAndPrintsNothingOnStdout(t *testing.T) {
+	endpoint, _ := fakeRouter(t, `{"data":null,"errors":[{"message":"CONNECTION_HOST_ONLY","extensions":{"code":"CONNECTION_HOST_ONLY","detail":"only the host declares the tunnel","remedy":"run it on the host, signed in with flmnt login --local","status":403,"context":"Provenance","details":{}}}]}`)
+	out, stderr, err := runDoorVerb(t, "", "connection", "tunnel", "on", "--graphql-endpoint", endpoint)
+	if !errors.Is(err, errReported) || out != "" || stderr != "CONNECTION_HOST_ONLY: only the host declares the tunnel\nremedy: run it on the host, signed in with flmnt login --local\n" {
+		t.Fatalf("%v: %q %q", err, out, stderr)
+	}
+}
