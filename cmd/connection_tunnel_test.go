@@ -95,3 +95,10 @@ func TestTunnelOnWritesNoFileOnThisMachine(t *testing.T) {
 		}
 	}
 }
+
+func TestTunnelWithNoFlmntAnsweringSaysNotConnected(t *testing.T) {
+	_, stderr, err := runDoorVerb(t, "", "connection", "tunnel", "off", "--graphql-endpoint", "http://127.0.0.1:1/graphql")
+	if !errors.Is(err, errReported) || !strings.HasPrefix(stderr, "FLMNT_NOT_CONNECTED: no flmnt answered on this machine") {
+		t.Fatalf("%v: %s", err, stderr)
+	}
+}
