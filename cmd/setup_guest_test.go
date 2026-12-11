@@ -311,3 +311,18 @@ func TestAGuestSetupAnswered400SaysTheCLISentAMalformedRequestExitsNonZeroAndWri
 	}
 	assertGuestWroteNothing(t, dir)
 }
+
+func TestAGuestSetupAnsweredOtherwiseThanByTheRouteSaysTheHostServesNoGuestConnectRouteAndWritesNothing(t *testing.T) {
+	withIdentity(t, identity.Identity{Sub: guestSub}, nil)
+	for _, answer := range []struct {
+		status int
+		body   string
+	}{{404, "404 page not found"}, {200, "<html>a tunnel's page</html>"}, {201, `{"connectionId":"c"}`}, {500, `{}`}} {
+		host := newFakeHost(t, answer.status, answer.body)
+		dir, _, stderr, err := setupAsGuest(t, host.origin, keepAnEmptyMCPJSON)
+		if !errors.Is(err, errReported) || !strings.Contains(stderr, "serves no guest connect route") {
+			t.Fatalf("%d %s: %v: %q", answer.status, answer.body, err, stderr)
+		}
+		assertGuestWroteNothing(t, dir)
+	}
+}

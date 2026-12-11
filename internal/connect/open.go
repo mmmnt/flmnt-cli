@@ -60,10 +60,17 @@ func Open(origin string, opening Opening) (Opened, error) {
 		if resp.StatusCode == http.StatusBadRequest && json.Unmarshal(answer, &f) == nil {
 			return Opened{}, fmt.Errorf("the host refused the request as malformed (%s): a defect of this CLI, not of your code; please report it", f.Error)
 		}
+		return Opened{}, noRoute(origin, resp.StatusCode)
 	}
 	var opened Opened
-	err = json.Unmarshal(answer, &opened)
-	return opened, err
+	if json.Unmarshal(answer, &opened) != nil || opened.Token == "" {
+		return Opened{}, noRoute(origin, resp.StatusCode)
+	}
+	return opened, nil
+}
+
+func noRoute(origin string, status int) error {
+	return fmt.Errorf("%s answered %d, not as flmnt's guest connect route does: the host's flmnt serves no guest connect route; ask the host to run a flmnt that does", origin, status)
 }
 
 // maxAnswer bounds what the CLI reads of the route's answer.
