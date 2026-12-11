@@ -338,3 +338,20 @@ func TestAGuestSetupThatReachesNothingSaysItsOwnNetworkErrorNamingTheOriginAndWr
 	}
 	assertGuestWroteNothing(t, dir)
 }
+
+func TestAGuestSetupNamesTheEntryAndTheOriginAndNeverPrintsTheCodeTheTokenOrTheEntrysURL(t *testing.T) {
+	withIdentity(t, identity.Identity{Sub: guestSub}, nil)
+	host := newFakeHost(t, 201, `{"connectionId":"c","token":"ZmllbGRub3Rlcy10b2tlbg"}`)
+	_, stdout, stderr, err := setupAsGuest(t, host.origin, nil)
+	if err != nil {
+		t.Fatalf("%v: %s", err, stderr)
+	}
+	if !strings.Contains(stdout, "flmnt-127-0-0-1") || !strings.Contains(stdout, host.origin) {
+		t.Fatalf("stdout names neither the entry nor the origin: %q", stdout)
+	}
+	for _, secret := range []string{guestCode, "ZmllbGRub3Rlcy10b2tlbg", host.origin + "/c/"} {
+		if strings.Contains(stdout+stderr, secret) {
+			t.Fatalf("printed %q: %q %q", secret, stdout, stderr)
+		}
+	}
+}

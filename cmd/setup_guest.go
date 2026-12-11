@@ -43,7 +43,14 @@ func runGuestSetup(cmd *cobra.Command, host connect.Host) error {
 	if err != nil {
 		return reportDoorError(cmd, err)
 	}
-	return setup.WriteGuest("", host.ServerURL, opened.Token)
+	if err := setup.WriteGuest("", host.ServerURL, opened.Token); err != nil {
+		return reportDoorError(cmd, fmt.Errorf("the connection was opened but its entry was not written (%v); run setup again, which reconnects", err))
+	}
+	out := cmd.OutOrStdout()
+	fmt.Fprintf(out, "Connected to %s as %s (%s).\n", host.ServerURL, id.Sub, guestTool)
+	fmt.Fprintf(out, "  .mcp.json → %s, its connection's credential in the url (mode 0600; other servers preserved)\n", setup.GuestEntryName(host.ServerURL))
+	fmt.Fprintf(out, "  permissions → mcp__%s__* granted\n", setup.GuestEntryName(host.ServerURL))
+	return nil
 }
 
 func localIdentityRequired() *apiclient.Refusal {
