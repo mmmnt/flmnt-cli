@@ -88,3 +88,21 @@ func TestConnectRecordsATrailingMcpOrSlashAsItsOrigin(t *testing.T) {
 		t.Fatalf("recorded %+v", hosts)
 	}
 }
+
+func TestConnectRefusesAURLWithAnotherPathAQueryAFragmentOrUserinfoNamingThePart(t *testing.T) {
+	withIdentity(t, identity.Identity{Sub: "local_5f1c9b2e-3d4a-4b6c-8e7f-9a0b1c2d3e4f"}, nil)
+	for raw, part := range map[string]string{
+		"https://fieldnotes.tunnel.example/other":  "path",
+		"https://fieldnotes.tunnel.example/?a=b":   "query",
+		"https://fieldnotes.tunnel.example/#top":   "fragment",
+		"https://who:pw@fieldnotes.tunnel.example": "userinfo",
+	} {
+		_, stderr, err := runDoorVerb(t, "", "connect", "--server-url", raw, "--code", "QQBK4-9HFXD-Q9AA7-FWCSV")
+		if !errors.Is(err, errReported) || !strings.Contains(stderr, part) {
+			t.Fatalf("%s: %v: %q", raw, err, stderr)
+		}
+		if hosts, _ := connect.Load(); len(hosts) != 0 {
+			t.Fatalf("%s: recorded %+v", raw, hosts)
+		}
+	}
+}
