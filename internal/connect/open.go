@@ -3,6 +3,7 @@ package connect
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 
@@ -52,6 +53,10 @@ func Open(origin string, opening Opening) (Opened, error) {
 		if json.Unmarshal(answer, &r) == nil && r.Code != "" {
 			return Opened{}, &apiclient.Refusal{Message: r.Code, Code: r.Code, Detail: r.Detail, Remedy: r.Remedy, Status: r.Status, Context: r.Context, Details: r.Details}
 		}
+		var f fault
+		if resp.StatusCode == http.StatusServiceUnavailable && json.Unmarshal(answer, &f) == nil && f.Retryable {
+			return Opened{}, fmt.Errorf("%s; nothing was opened, so try again", f.Error)
+		}
 	}
 	var opened Opened
 	err = json.Unmarshal(answer, &opened)
@@ -60,6 +65,12 @@ func Open(origin string, opening Opening) (Opened, error) {
 
 // maxAnswer bounds what the CLI reads of the route's answer.
 const maxAnswer = 1 << 20
+
+// fault is the route's fault body, {error, retryable}.
+type fault struct {
+	Error     string `json:"error"`
+	Retryable bool   `json:"retryable"`
+}
 
 // refusal is FLMNT-ADR-003 §1's HTTP body, a refusal under its own status, passed through unchanged.
 type refusal struct {

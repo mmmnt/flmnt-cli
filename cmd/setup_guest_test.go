@@ -279,3 +279,25 @@ func TestAGuestSetupRefusalPrintsItsCodeDetailAndRemedyExitsNonZeroAndLeavesMCPJ
 		}
 	}
 }
+
+func assertGuestWroteNothing(t *testing.T, dir string) {
+	t.Helper()
+	if raw, _ := os.ReadFile(".mcp.json"); string(raw) != "{}\n" {
+		t.Fatalf(".mcp.json changed: %q", raw)
+	}
+	if names := entries(t, dir); len(names) != 1 {
+		t.Fatalf("written: %v", names)
+	}
+}
+
+func keepAnEmptyMCPJSON(dir string) { _ = os.WriteFile(".mcp.json", []byte("{}\n"), 0o644) }
+
+func TestAGuestSetupAnswered503SaysItCanBeRetriedExitsNonZeroAndWritesNothing(t *testing.T) {
+	withIdentity(t, identity.Identity{Sub: guestSub}, nil)
+	host := newFakeHost(t, 503, `{"error":"The router did not answer, so no connection was opened.","retryable":true}`)
+	dir, _, stderr, err := setupAsGuest(t, host.origin, keepAnEmptyMCPJSON)
+	if !errors.Is(err, errReported) || !strings.Contains(stderr, "The router did not answer") || !strings.Contains(stderr, "try again") {
+		t.Fatalf("%v: %q", err, stderr)
+	}
+	assertGuestWroteNothing(t, dir)
+}
