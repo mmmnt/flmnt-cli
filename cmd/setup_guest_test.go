@@ -238,3 +238,22 @@ func TestGuestSetupWritesTheHostsEntryWithTheCredentialAt0600KeepingEveryOtherFi
 		t.Fatalf(".claude: %v", names)
 	}
 }
+
+func TestAGuestSetupRerunReplacesTheEntrysCredentialAndKeepsOneEntry(t *testing.T) {
+	withIdentity(t, identity.Identity{Sub: guestSub}, nil)
+	host := newFakeHost(t, 201, `{"connectionId":"c2","token":"second"}`)
+	_, _, stderr, err := setupAsGuest(t, host.origin, func(dir string) {
+		_ = os.WriteFile(".mcp.json", []byte(`{"mcpServers":{"flmnt-127-0-0-1":{"type":"http","url":"`+host.origin+`/c/first/mcp"}}}`), 0o600)
+	})
+	if err != nil {
+		t.Fatalf("%v: %s", err, stderr)
+	}
+	raw, _ := os.ReadFile(".mcp.json")
+	var mcp struct {
+		MCPServers map[string]map[string]string `json:"mcpServers"`
+	}
+	_ = json.Unmarshal(raw, &mcp)
+	if len(mcp.MCPServers) != 1 || mcp.MCPServers["flmnt-127-0-0-1"]["url"] != host.origin+"/c/second/mcp" {
+		t.Fatalf("%s", raw)
+	}
+}
