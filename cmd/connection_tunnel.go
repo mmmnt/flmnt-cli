@@ -3,6 +3,7 @@ package cmd
 import (
 	"fmt"
 
+	"github.com/mmmnt/flmnt-cli/v2/internal/door"
 	"github.com/spf13/cobra"
 )
 
@@ -14,22 +15,43 @@ var connectionTunnelCmd = doorCommand(&cobra.Command{
 	Short: "Declare (on) or withdraw (off) this machine's tunnel, so a guest you invited can connect through it",
 	Args:  cobra.ArbitraryArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
+		act := tunnelActs[args[0]]
 		c, err := newDoorClient(cmd)
 		if err != nil {
 			return reportDoorError(cmd, err)
 		}
-		ack, err := c.DeclareTunnel()
+		ack, err := act.issue(c)
 		if err != nil {
 			return reportDoorError(cmd, err)
 		}
 		if ack.Status == 200 {
-			fmt.Fprintln(cmd.OutOrStdout(), "Nothing to do: the tunnel is already declared.")
+			fmt.Fprintln(cmd.OutOrStdout(), act.unchanged)
 			return nil
 		}
-		fmt.Fprintln(cmd.OutOrStdout(), "Tunnel declared: a guest you invited can now run `flmnt setup` through it. flmnt opens nothing; running the tunnel is yours.")
+		fmt.Fprintln(cmd.OutOrStdout(), act.done)
 		return nil
 	},
 })
+
+// tunnelAct is what `on` or `off` issues, and how its two answers read.
+type tunnelAct struct {
+	issue     func(*door.Client) (door.Ack, error)
+	done      string
+	unchanged string
+}
+
+var tunnelActs = map[string]tunnelAct{
+	"on": {
+		issue:     (*door.Client).DeclareTunnel,
+		done:      "Tunnel declared: a guest you invited can now run `flmnt setup` through it. flmnt opens nothing; running the tunnel is yours.",
+		unchanged: "Nothing to do: the tunnel is already declared.",
+	},
+	"off": {
+		issue:     (*door.Client).WithdrawTunnel,
+		done:      "Tunnel withdrawn: a guest's `flmnt setup` is refused TUNNEL_NOT_DECLARED until `flmnt connection tunnel on`.",
+		unchanged: "Nothing to do: no tunnel is declared.",
+	},
+}
 
 func init() {
 	connectionCmd.AddCommand(connectionTunnelCmd)

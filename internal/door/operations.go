@@ -261,3 +261,14 @@ func (c *Client) DeclareTunnel() (Ack, error) {
 	err := c.send(docDeclareTunnel, nil, &out)
 	return out.DeclareTunnel, err
 }
+
+var docWithdrawTunnel = register("withdrawTunnel", `mutation { withdrawTunnel { status } }`)
+
+// WithdrawTunnel withdraws the host's tunnel.
+func (c *Client) WithdrawTunnel() (Ack, error) {
+	var out struct {
+		WithdrawTunnel Ack `json:"withdrawTunnel"`
+	}
+	err := c.send(docWithdrawTunnel, nil, &out)
+	return out.WithdrawTunnel, err
+}

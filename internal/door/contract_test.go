@@ -23,7 +23,6 @@ var notSentFromHere = map[string]string{
 	"healthStatus":         "FLMNT-SPEC-HLT-001: read by the node's health probe; EXT-05 names no CLI verb over it",
 	"listWorkspaces":       "FLMNT-SPEC-WSP-004, an MCP tool's read (MR-16); EXT-05 names no CLI verb over it",
 	"perToolProvenance":    "FLMNT-SPEC-PRV-008, an MCP tool's read; EXT-05 names no CLI verb over it",
-	"withdrawTunnel":       "until `connection tunnel off` lands on this branch (TN-3, 44fe5834)",
 
 	"correctMistake":            memoryTool,
 	"createConversationStream":  memoryTool,

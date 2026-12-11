@@ -31,3 +31,17 @@ func TestTunnelOnWhileDeclaredSaysThereIsNothingToDo(t *testing.T) {
 		t.Fatalf("%v: %q %s", err, out, stderr)
 	}
 }
+
+func TestTunnelOffWithdrawsTheTunnelThroughWithdrawTunnel(t *testing.T) {
+	endpoint, got := fakeRouter(t, `{"data":{"withdrawTunnel":{"status":201}}}`)
+	out, stderr, err := runDoorVerb(t, "", "connection", "tunnel", "off", "--graphql-endpoint", endpoint)
+	if err != nil {
+		t.Fatalf("%v: %s", err, stderr)
+	}
+	if len(*got) != 1 || (*got)[0].Query != door.Documents()["withdrawTunnel"] || len((*got)[0].Variables) != 0 {
+		t.Fatalf("sent: %+v", *got)
+	}
+	if !strings.HasPrefix(out, "Tunnel withdrawn:") {
+		t.Fatalf("%q", out)
+	}
+}
