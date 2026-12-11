@@ -23,3 +23,11 @@ func TestTunnelOnDeclaresTheTunnelThroughDeclareTunnel(t *testing.T) {
 		t.Fatalf("%q", out)
 	}
 }
+
+func TestTunnelOnWhileDeclaredSaysThereIsNothingToDo(t *testing.T) {
+	endpoint, _ := fakeRouter(t, `{"data":{"declareTunnel":{"status":200}}}`)
+	out, stderr, err := runDoorVerb(t, "", "connection", "tunnel", "on", "--graphql-endpoint", endpoint)
+	if err != nil || out != "Nothing to do: the tunnel is already declared.\n" {
+		t.Fatalf("%v: %q %s", err, out, stderr)
+	}
+}

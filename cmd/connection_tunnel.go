@@ -22,7 +22,10 @@ var connectionTunnelCmd = doorCommand(&cobra.Command{
 		if err != nil {
 			return reportDoorError(cmd, err)
 		}
-		_ = ack
+		if ack.Status == 200 {
+			fmt.Fprintln(cmd.OutOrStdout(), "Nothing to do: the tunnel is already declared.")
+			return nil
+		}
 		fmt.Fprintln(cmd.OutOrStdout(), "Tunnel declared: a guest you invited can now run `flmnt setup` through it. flmnt opens nothing; running the tunnel is yours.")
 		return nil
 	},
