@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -51,5 +52,15 @@ func TestTunnelOffWithNoTunnelDeclaredSaysThereIsNothingToDo(t *testing.T) {
 	out, stderr, err := runDoorVerb(t, "", "connection", "tunnel", "off", "--graphql-endpoint", endpoint)
 	if err != nil || out != "Nothing to do: no tunnel is declared.\n" {
 		t.Fatalf("%v: %q %s", err, out, stderr)
+	}
+}
+
+func TestTunnelTakesOnlyOnOrOffAndSendsNothingOtherwise(t *testing.T) {
+	for _, args := range [][]string{{}, {"maybe"}, {"ON"}, {"on", "off"}} {
+		endpoint, got := fakeRouter(t, `{"data":{"declareTunnel":{"status":201}}}`)
+		_, stderr, err := runDoorVerb(t, "", append(append([]string{"connection", "tunnel"}, args...), "--graphql-endpoint", endpoint)...)
+		if !errors.Is(err, errReported) || stderr != "Error: say on or off: `flmnt connection tunnel on|off`\n" || len(*got) != 0 {
+			t.Fatalf("%v: %v %q (%d sends)", args, err, stderr, len(*got))
+		}
 	}
 }

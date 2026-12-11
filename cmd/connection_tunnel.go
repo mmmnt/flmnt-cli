@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/mmmnt/flmnt-cli/v2/internal/door"
@@ -15,7 +16,13 @@ var connectionTunnelCmd = doorCommand(&cobra.Command{
 	Short: "Declare (on) or withdraw (off) this machine's tunnel, so a guest you invited can connect through it",
 	Args:  cobra.ArbitraryArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		act := tunnelActs[args[0]]
+		act, ok := tunnelAct{}, len(args) == 1
+		if ok {
+			act, ok = tunnelActs[args[0]]
+		}
+		if !ok {
+			return reportDoorError(cmd, errors.New("say on or off: `flmnt connection tunnel on|off`"))
+		}
 		c, err := newDoorClient(cmd)
 		if err != nil {
 			return reportDoorError(cmd, err)
