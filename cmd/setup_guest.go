@@ -10,6 +10,10 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// guestTool is the declared name of the one tool a guest's setup configures, the name its client id derives from
+// (GS-4, 4933b237).
+const guestTool = "claude-code"
+
 // recordedHost is the host `flmnt connect` recorded for serverURL: a guest's setup is a setup whose url is a
 // host this machine connected to (GS-2, 4933b237). Any other url keeps setup as it was.
 func recordedHost(serverURL string) (connect.Host, bool, error) {
@@ -33,6 +37,9 @@ func runGuestSetup(cmd *cobra.Command, host connect.Host) error {
 	}
 	if setup.MCPJSONTracked("") {
 		return reportDoorError(cmd, errors.New("git tracks .mcp.json here, and a guest's entry carries its connection's credential, so nothing was sent or written\nremedy: `git rm --cached .mcp.json` and add .mcp.json to .gitignore, then run setup again"))
+	}
+	if _, err := connect.Open(host.ServerURL, connect.Opening{Code: host.Code, Sub: id.Sub, ClientID: id.ClientID(guestTool)}); err != nil {
+		return reportDoorError(cmd, err)
 	}
 	return nil
 }

@@ -2,12 +2,14 @@ package cmd
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -150,5 +152,34 @@ func TestGuestSetupWhereGitTracksMCPJSONIsRefusedWithTheRemedyAndSendsAndWritesN
 	}
 	if names := entries(t, dir); len(names) != 2 {
 		t.Fatalf("written: %v", names)
+	}
+}
+
+func TestGuestSetupSendsExactlyOneOpenConnectionToTheConnectRouteWithNoActorAndNoAuthorization(t *testing.T) {
+	id := identity.Identity{Sub: guestSub}
+	withIdentity(t, id, nil)
+	host := newFakeHost(t, 201, `{"connectionId":"c","token":"t"}`)
+	if _, _, stderr, err := setupAsGuest(t, host.origin, nil); err != nil {
+		t.Fatalf("%v: %s", err, stderr)
+	}
+	if host.calls() != 1 {
+		t.Fatalf("the host was called %d times", host.calls())
+	}
+	r := host.requests[0]
+	if r.Method != "POST" || r.URL.Path != "/connect" || r.URL.RawQuery != "" || r.Header.Get("Content-Type") != "application/json" {
+		t.Fatalf("%s %s?%s %q", r.Method, r.URL.Path, r.URL.RawQuery, r.Header.Get("Content-Type"))
+	}
+	for name := range r.Header {
+		if strings.HasPrefix(strings.ToLower(name), "x-flmnt-actor") || strings.EqualFold(name, "Authorization") {
+			t.Fatalf("sent the header %s", name)
+		}
+	}
+	var body map[string]any
+	if err := json.Unmarshal([]byte(host.bodies[0]), &body); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]any{"code": guestCode, "sub": guestSub, "clientId": id.ClientID("claude-code")}
+	if !reflect.DeepEqual(body, want) {
+		t.Fatalf("body %v, want %v", body, want)
 	}
 }
