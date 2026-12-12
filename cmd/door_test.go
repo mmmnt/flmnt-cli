@@ -312,3 +312,11 @@ func TestAWorkspaceNameIsLookedUpUnderTheProjectsTokenAndTheActUnderTheResolvedO
 		t.Fatalf("the act's token names %s", act)
 	}
 }
+
+func TestAWorkspaceNameWithNoProjectIDIsRefusedBeforeAnythingIsSent(t *testing.T) {
+	endpoint, got := fakeRouter(t, lookupLabBook, progressShown)
+	_, stderr, err := runDoorVerbWith(t, noCheckout, "", "local", "progress", "--workspace", "lab book", "--graphql-endpoint", endpoint)
+	if !errors.Is(err, errReported) || !strings.Contains(stderr, "pass --workspace <id>, or declare project_id in .flmnt.json") || len(*got) != 0 || len(*tokenSends[endpoint]) != 0 {
+		t.Fatalf("%v: %s (%d sends)", err, stderr, len(*got))
+	}
+}
