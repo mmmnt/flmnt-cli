@@ -109,3 +109,11 @@ func TestLocalUpNamesTheFileItCouldNotFetchAndCachesNothing(t *testing.T) {
 		t.Fatal("a partial release was cached")
 	}
 }
+
+func TestLocalUpWithNothingCachedNoComposeFilesAndNoPinnedReleaseSaysThisBuildNamesNone(t *testing.T) {
+	pinRelease(t, "")
+	out, _, err := runLocalHarness(t, `{}`, "up")
+	if err == nil || out != "" || !strings.Contains(err.Error(), "this CLI build names no flmnt release") {
+		t.Fatalf("local up with nothing to run: %q (%v)", out, err)
+	}
+}

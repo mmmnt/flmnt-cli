@@ -56,7 +56,11 @@ func ComposeArgs(projectDir string, pc *setup.ProjectConfig, args []string) ([]s
 		out = append(out, "-f", inProject(projectDir, f))
 	}
 	if len(out) == 1 {
-		return nil, fmt.Errorf("no harness to run: no baseline at %s and no compose_files in %s", baseline, setup.ProjectConfigFile)
+		why := "the release " + PinnedRelease + " could not be cached"
+		if PinnedRelease == "" {
+			why = "this CLI build names no flmnt release to fetch one from"
+		}
+		return nil, fmt.Errorf("no harness to run: no baseline at %s (%s) and no compose_files in %s", baseline, why, setup.ProjectConfigFile)
 	}
 	if pc.EnvFile != "" {
 		out = append(out, "--env-file", inProject(projectDir, pc.EnvFile))
