@@ -71,7 +71,7 @@ func inProject(projectDir, p string) string {
 	return filepath.Join(projectDir, p)
 }
 
-// VerifyBaseline checks the cached baseline against flmnt's release key before anything runs, every time, so a file
+// VerifyBaseline checks the cached baseline and the evidence bundle beside it against flmnt's release key before anything runs, every time, so a file
 // replaced on disk after it was fetched is caught (FLMNT-ADR-013 N4); with no baseline cached there is nothing to check.
 func VerifyBaseline() error {
 	baseline, err := Baseline()
@@ -81,5 +81,8 @@ func VerifyBaseline() error {
 	if _, err := os.Stat(baseline); err != nil {
 		return nil
 	}
-	return VerifyFile(baseline)
+	if err := VerifyFile(baseline); err != nil {
+		return err
+	}
+	return VerifyFile(filepath.Join(filepath.Dir(baseline), "evidence.tar.gz"))
 }

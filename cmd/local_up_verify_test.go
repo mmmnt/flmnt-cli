@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/mmmnt/flmnt-cli/v2/internal/harness"
 )
 
 // signer is a throwaway P-256 key, the kind `cosign generate-key-pair` makes, standing in for a release key.
@@ -82,5 +84,25 @@ func TestLocalUpRefusesACachedBaselineSignedByAKeyThatIsNotFlmntsAndRunsNothing(
 	}
 	if !strings.Contains(err.Error(), "compose.yaml") || !strings.Contains(err.Error(), "flmnt's release key") {
 		t.Fatalf("the refusal does not name the file and the key: %v", err)
+	}
+}
+
+func trust(t *testing.T, s signer) {
+	t.Helper()
+	orig := harness.TrustedKey
+	harness.TrustedKey = s.publicPEM(t)
+	t.Cleanup(func() { harness.TrustedKey = orig })
+}
+
+func TestLocalUpRefusesACachedBaselineWhoseEvidenceBundleDoesNotVerifyAndRunsNothing(t *testing.T) {
+	release := newSigner(t)
+	trust(t, release)
+	withBaseline(t, func(t *testing.T, home string) {
+		dir := cacheBaseline(t, home, release)
+		write(t, filepath.Join(dir, "evidence.tar.gz"), []byte("evidence, replaced after the fetch"))
+	})
+	out, _, err := runLocalHarness(t, "", "up")
+	if err == nil || out != "" || !strings.Contains(err.Error(), "evidence.tar.gz") {
+		t.Fatalf("local up ran with an evidence bundle the release key did not sign: %q (%v)", out, err)
 	}
 }
