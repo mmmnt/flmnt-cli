@@ -25,6 +25,9 @@ var localUpdateCmd = &cobra.Command{
 			tag = latest
 		}
 		from := harness.CachedRelease()
+		if from != "" && !harness.Newer(tag, from) {
+			return fmt.Errorf("flmnt %s is not newer than the cached baseline's %s; nothing changed", tag, from)
+		}
 		if err := harness.FetchBaseline(tag); err != nil {
 			return err
 		}

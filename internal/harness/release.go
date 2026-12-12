@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -127,4 +128,40 @@ func LatestRelease() (string, error) {
 		return "", fmt.Errorf("asking for flmnt's latest release: no tag in the answer")
 	}
 	return body.TagName, nil
+}
+
+// Newer reports whether tag is a later release than from: vMAJOR.MINOR.PATCH compared as numbers, the same tag never
+// newer, and a tag that does not read as a version never refused on order.
+func Newer(tag, from string) bool {
+	if tag == from {
+		return false
+	}
+	a, okA := versionOf(tag)
+	b, okB := versionOf(from)
+	if !okA || !okB {
+		return true
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return a[i] > b[i]
+		}
+	}
+	return false
+}
+
+func versionOf(tag string) ([3]int, bool) {
+	var v [3]int
+	core, _, _ := strings.Cut(strings.TrimPrefix(tag, "v"), "-")
+	parts := strings.Split(core, ".")
+	if len(parts) != 3 {
+		return v, false
+	}
+	for i, p := range parts {
+		n, err := strconv.Atoi(p)
+		if err != nil {
+			return v, false
+		}
+		v[i] = n
+	}
+	return v, true
 }

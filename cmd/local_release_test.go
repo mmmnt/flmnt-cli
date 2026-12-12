@@ -145,3 +145,40 @@ func TestLocalUpdateMovesTheCachedBaselineToFlmntsLatestReleaseVerifiedTheSameWa
 		t.Fatalf("the cache holds %q, not the newer release's compose file", got)
 	}
 }
+
+func TestLocalUpdateKeepsTheCachedBaselineWhenTheNewerReleaseDoesNotVerify(t *testing.T) {
+	release := newSigner(t)
+	trust(t, release)
+	releases := serveReleases(t)
+	releases.publish(t, release, "v0.9.0-test", "services: {}\n")
+	releases.publish(t, newSigner(t), "v0.10.0-test", "services: {} # forged\n")
+	releases.latest = "v0.10.0-test"
+	cachedFrom(t, "v0.9.0-test")
+	_, home, err := runLocalHarness(t, "", "update")
+	if err == nil || !strings.Contains(err.Error(), "v0.10.0-test") || !strings.Contains(err.Error(), "not signed by flmnt's release key") {
+		t.Fatalf("local update to a release another key signed: %v", err)
+	}
+	got, _ := os.ReadFile(filepath.Join(home, ".flmnt", "harness", "compose.yaml"))
+	if string(got) != "services: {}\n" || harness.CachedRelease() != "v0.9.0-test" {
+		t.Fatalf("the cached baseline was replaced: %q, release %q", got, harness.CachedRelease())
+	}
+}
+
+func TestLocalUpdateRefusesAReleaseThatIsNotNewerThanTheCachedOne(t *testing.T) {
+	release := newSigner(t)
+	trust(t, release)
+	releases := serveReleases(t)
+	releases.publish(t, release, "v0.9.0-test", "services: {}\n")
+	releases.publish(t, release, "v0.8.0-test", "services: {} # older\n")
+	for _, tag := range []string{"v0.9.0-test", "v0.8.0-test"} {
+		releases.latest = tag
+		cachedFrom(t, "v0.9.0-test")
+		_, home, err := runLocalHarness(t, "", "update")
+		if err == nil || !strings.Contains(err.Error(), "not newer") {
+			t.Fatalf("local update to %s from v0.9.0-test: %v", tag, err)
+		}
+		if got, _ := os.ReadFile(filepath.Join(home, ".flmnt", "harness", "compose.yaml")); string(got) != "services: {}\n" {
+			t.Fatalf("the cached baseline was replaced by %s", tag)
+		}
+	}
+}
