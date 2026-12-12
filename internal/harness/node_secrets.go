@@ -26,12 +26,18 @@ func SecretVariable(secret string) string {
 	return "FLMNT_SECRET_" + strings.ToUpper(strings.ReplaceAll(name, "-", "_"))
 }
 
-// NodeSecrets are the values a start hands compose, by secret name.
-type NodeSecrets map[string]string
+// NodeSecrets are the values a start hands compose, by secret name, and the public certificates written beside the
+// volumes path's data: the harness CA's, and each store's, whose private keys are among the values.
+type NodeSecrets struct {
+	Values map[string]string
+	CACert string
+	Certs  map[string]string
+}
 
-// EnsureNodeSecrets is every store's password, minted into ring the first time and kept after.
+// EnsureNodeSecrets is every store's password, the harness CA and each store's TLS key and certificate, each minted
+// into ring the first time and kept after.
 func EnsureNodeSecrets(ring keyring.Keyring) (NodeSecrets, error) {
-	secrets := NodeSecrets{}
+	secrets := NodeSecrets{Values: map[string]string{}, Certs: map[string]string{}}
 	for _, store := range Stores {
 		value, err := held(ring, nodeKeyPrefix+store, func() (string, error) {
 			pw, err := randomHex(32)
@@ -45,17 +51,30 @@ func EnsureNodeSecrets(ring keyring.Keyring) (NodeSecrets, error) {
 			return pw, nil
 		})
 		if err != nil {
-			return nil, err
+			return NodeSecrets{}, err
 		}
-		secrets[store] = value
+		secrets.Values[store] = value
+	}
+	ca, err := heldPair(ring, nodeKeyPrefix+"ca", mintCA)
+	if err != nil {
+		return NodeSecrets{}, err
+	}
+	secrets.CACert = ca.Cert
+	for _, store := range Stores {
+		pair, err := heldPair(ring, nodeKeyPrefix+"tls/"+store, func() (pemPair, error) { return mintNodeCert(ca, store) })
+		if err != nil {
+			return NodeSecrets{}, err
+		}
+		secrets.Values[store+"-tls-key"] = pair.Key
+		secrets.Certs[store] = pair.Cert
 	}
 	return secrets, nil
 }
 
 // Env is the secrets as the compose process's environment entries.
 func (s NodeSecrets) Env() []string {
-	env := make([]string, 0, len(s))
-	for name, value := range s {
+	env := make([]string, 0, len(s.Values))
+	for name, value := range s.Values {
 		env = append(env, SecretVariable(name)+"="+value)
 	}
 	return env

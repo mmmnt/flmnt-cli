@@ -86,9 +86,9 @@ func TestLocalStatusListsTheStacksServices(t *testing.T) {
 }
 
 func TestLocalComposePassesAnyComposeCallThroughOnTheSameStack(t *testing.T) {
-	out, home, err := runLocalHarness(t, `{"compose_files":["compose.yml"],"volumes_path":"/data/flmnt"}`, "compose", "--profile", "tools", "run", "--rm", "seed")
-	_ = home
-	if err != nil || out != "/data/flmnt|compose -f <project>/compose.yml --profile tools run --rm seed\n" {
+	volumes := t.TempDir()
+	out, _, err := runLocalHarness(t, `{"compose_files":["compose.yml"],"volumes_path":"`+volumes+`"}`, "compose", "--profile", "tools", "run", "--rm", "seed")
+	if err != nil || out != volumes+"|compose -f <project>/compose.yml --profile tools run --rm seed\n" {
 		t.Fatalf("local compose: %q (%v)", out, err)
 	}
 }
@@ -107,8 +107,9 @@ func TestLocalUpGivesTheVolumesPathUnderBothNamesTheComposeFilesRead(t *testing.
 	dockerStub = "#!/bin/sh\necho \"$FLMNT_VOLUMES|$FLMNT_VOLUMES_PATH\"\n"
 	t.Cleanup(func() { dockerStub = stub })
 	t.Setenv("FLMNT_VOLUMES_PATH", "")
-	out, _, err := runLocalHarness(t, `{"compose_files":["compose.yaml"],"volumes_path":"/data/flmnt"}`, "up")
-	if err != nil || out != "/data/flmnt|/data/flmnt\n" {
+	volumes := t.TempDir()
+	out, _, err := runLocalHarness(t, `{"compose_files":["compose.yaml"],"volumes_path":"`+volumes+`"}`, "up")
+	if err != nil || out != volumes+"|"+volumes+"\n" {
 		t.Fatalf("docker got %q (%v)", out, err)
 	}
 }

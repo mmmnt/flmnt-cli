@@ -57,6 +57,9 @@ func runCompose(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	if err := harness.WriteCertificates(volumes, secrets); err != nil {
+		return err
+	}
 	env := append(os.Environ(), "FLMNT_VOLUMES="+volumes, "FLMNT_VOLUMES_PATH="+volumes)
 	// the node's secrets go to this compose process alone, from the keychain, on every call (ADR-013 SL-1)
 	env = append(env, secrets.Env()...)

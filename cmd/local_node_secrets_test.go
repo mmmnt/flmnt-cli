@@ -1,6 +1,10 @@
 package cmd
 
 import (
+	"crypto/rsa"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/pem"
 	"os"
 	"path/filepath"
 	"strings"
@@ -75,5 +79,45 @@ func TestTheGraphStoresSecretNamesItsUserBeforeThePassword(t *testing.T) {
 	got := handed(t, dump)["FLMNT_SECRET_NEO4J"]
 	if !strings.HasPrefix(got, "neo4j/") || len(got) < len("neo4j/")+32 {
 		t.Fatalf("FLMNT_SECRET_NEO4J=%q, want neo4j/<password>, as the image reads NEO4J_AUTH", got)
+	}
+}
+
+func TestLocalUpHandsEachStoresTLSKeyForTheCertificateItWritesSignedByTheNodesCA(t *testing.T) {
+	volumes := t.TempDir()
+	dump := composeEnv(t)
+	if _, _, err := runLocalHarness(t, `{"compose_files":["compose.yaml"],"volumes_path":"`+volumes+`"}`, "up"); err != nil {
+		t.Fatal(err)
+	}
+	got := handed(t, dump)
+	roots := x509.NewCertPool()
+	caPEM, err := os.ReadFile(filepath.Join(volumes, "certs", "ca.crt"))
+	if err != nil || !roots.AppendCertsFromPEM(caPEM) {
+		t.Fatalf("no CA certificate at certs/ca.crt: %v", err)
+	}
+	for _, store := range []string{"flmnt-eventstore", "flmnt-neo4j", "flmnt-redis"} {
+		crtPEM, err := os.ReadFile(filepath.Join(volumes, "certs", store, "node.crt"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		block, _ := pem.Decode(crtPEM)
+		crt, err := x509.ParseCertificate(block.Bytes)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range []string{store, "localhost"} {
+			if _, err := crt.Verify(x509.VerifyOptions{DNSName: name, Roots: roots}); err != nil {
+				t.Fatalf("%s's certificate does not verify for %s under the node's CA: %v", store, name, err)
+			}
+		}
+		variable := "FLMNT_SECRET_" + strings.ToUpper(strings.ReplaceAll(strings.TrimPrefix(store, "flmnt-"), "-", "_")) + "_TLS_KEY"
+		if _, err := tls.X509KeyPair(crtPEM, []byte(got[variable])); err != nil {
+			t.Fatalf("%s is not the key for %s's certificate: %v", variable, store, err)
+		}
+		if _, ok := crt.PublicKey.(*rsa.PublicKey); !ok {
+			t.Fatalf("%s's key is %T; the event store loads RSA only", store, crt.PublicKey)
+		}
+		if matches, _ := filepath.Glob(filepath.Join(volumes, "certs", store, "*.key")); len(matches) > 0 {
+			t.Fatalf("a key was written to a file: %v", matches)
+		}
 	}
 }
