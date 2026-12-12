@@ -1,28 +1,40 @@
 {
-  "name": "flmnt",
+  "name": "flmnt-wt-sl1",
   "networks": {
     "flmnt-edge": {
-      "name": "flmnt_flmnt-edge",
+      "name": "flmnt-wt-sl1_flmnt-edge",
       "ipam": {}
     },
     "flmnt-internal": {
-      "name": "flmnt_flmnt-internal",
+      "name": "flmnt-wt-sl1_flmnt-internal",
       "ipam": {},
       "internal": true
     }
   },
   "secrets": {
     "flmnt-eventstore": {
-      "name": "flmnt_flmnt-eventstore",
-      "file": "/VOLUMES/secrets/flmnt-eventstore"
+      "name": "flmnt-wt-sl1_flmnt-eventstore",
+      "environment": "FLMNT_SECRET_EVENTSTORE"
+    },
+    "flmnt-eventstore-tls-key": {
+      "name": "flmnt-wt-sl1_flmnt-eventstore-tls-key",
+      "environment": "FLMNT_SECRET_EVENTSTORE_TLS_KEY"
     },
     "flmnt-neo4j": {
-      "name": "flmnt_flmnt-neo4j",
-      "file": "/VOLUMES/secrets/flmnt-neo4j"
+      "name": "flmnt-wt-sl1_flmnt-neo4j",
+      "environment": "FLMNT_SECRET_NEO4J"
+    },
+    "flmnt-neo4j-tls-key": {
+      "name": "flmnt-wt-sl1_flmnt-neo4j-tls-key",
+      "environment": "FLMNT_SECRET_NEO4J_TLS_KEY"
     },
     "flmnt-redis": {
-      "name": "flmnt_flmnt-redis",
-      "file": "/VOLUMES/secrets/flmnt-redis"
+      "name": "flmnt-wt-sl1_flmnt-redis",
+      "environment": "FLMNT_SECRET_REDIS"
+    },
+    "flmnt-redis-tls-key": {
+      "name": "flmnt-wt-sl1_flmnt-redis-tls-key",
+      "environment": "FLMNT_SECRET_REDIS_TLS_KEY"
     }
   },
   "services": {
@@ -39,7 +51,7 @@
       "entrypoint": [
         "sh",
         "-c",
-        "install -d -m 0700 -o 1001 -g 1001 /tmp/certs /tmp/certs/ca\ninstall -m 0400 -o 1001 -g 1001 /run/flmnt-certs/node.crt /run/flmnt-certs/node.key /tmp/certs/\ninstall -m 0444 -o 1001 -g 1001 /run/flmnt-ca.crt /tmp/certs/ca/ca.crt\nsetpriv --reuid=1001 --regid=1001 --init-groups /opt/kurrentdb/kurrentd \\\n  --certificate-file /tmp/certs/node.crt --certificate-private-key-file /tmp/certs/node.key \\\n  --trusted-root-certificates-path /tmp/certs/ca \u0026\npid=$$!\ntrap 'kill $$pid; wait $$pid' TERM INT\nuntil curl -fs --cacert /tmp/certs/ca/ca.crt https://localhost:2113/health/live \u003e/dev/null 2\u003e\u00261; do sleep 0.2; done\npw=$$(cat /run/secrets/flmnt-eventstore)\ncode=$$(printf 'user = \"admin:%s\"\\n' \"$$pw\" | curl -s --cacert /tmp/certs/ca/ca.crt -K - -o /dev/null -w '%{http_code}' https://localhost:2113/stats)\nif [ \"$$code\" != 200 ]; then\n  printf 'user = \"admin:changeit\"\\nheader = \"Content-Type: application/json\"\\ndata = \"{\\\\\"newPassword\\\\\":\\\\\"%s\\\\\"}\"\\n' \"$$pw\" \\\n    | curl -fs --cacert /tmp/certs/ca/ca.crt -K - -o /dev/null https://localhost:2113/users/admin/command/reset-password\nfi\nwait $$pid\n"
+        "install -d -m 0700 -o 1001 -g 1001 /tmp/certs /tmp/certs/ca\ninstall -m 0400 -o 1001 -g 1001 /run/flmnt-certs/node.crt /tmp/certs/\ninstall -m 0400 -o 1001 -g 1001 /run/secrets/flmnt-eventstore-tls-key /tmp/certs/node.key\ninstall -m 0444 -o 1001 -g 1001 /run/flmnt-ca.crt /tmp/certs/ca/ca.crt\nsetpriv --reuid=1001 --regid=1001 --init-groups /opt/kurrentdb/kurrentd \\\n  --certificate-file /tmp/certs/node.crt --certificate-private-key-file /tmp/certs/node.key \\\n  --trusted-root-certificates-path /tmp/certs/ca \u0026\npid=$$!\ntrap 'kill $$pid; wait $$pid' TERM INT\nuntil curl -fs --cacert /tmp/certs/ca/ca.crt https://localhost:2113/health/live \u003e/dev/null 2\u003e\u00261; do sleep 0.2; done\npw=$$(cat /run/secrets/flmnt-eventstore)\ncode=$$(printf 'user = \"admin:%s\"\\n' \"$$pw\" | curl -s --cacert /tmp/certs/ca/ca.crt -K - -o /dev/null -w '%{http_code}' https://localhost:2113/stats)\nif [ \"$$code\" != 200 ]; then\n  printf 'user = \"admin:changeit\"\\nheader = \"Content-Type: application/json\"\\ndata = \"{\\\\\"newPassword\\\\\":\\\\\"%s\\\\\"}\"\\n' \"$$pw\" \\\n    | curl -fs --cacert /tmp/certs/ca/ca.crt -K - -o /dev/null https://localhost:2113/users/admin/command/reset-password\nfi\nwait $$pid\n"
       ],
       "environment": {
         "HOME": "/tmp"
@@ -52,6 +64,10 @@
         {
           "source": "flmnt-eventstore",
           "target": "/run/secrets/flmnt-eventstore"
+        },
+        {
+          "source": "flmnt-eventstore-tls-key",
+          "target": "/run/secrets/flmnt-eventstore-tls-key"
         }
       ],
       "user": "0:0",
@@ -101,7 +117,7 @@
       "entrypoint": [
         "sh",
         "-c",
-        "install -m 0400 -o neo4j -g neo4j /run/secrets/flmnt-neo4j /run/cred/auth\ninstall -d -m 0700 -o neo4j -g neo4j /run/cred/bolt /run/cred/bolt/trusted\ninstall -m 0400 -o neo4j -g neo4j /run/flmnt-certs/node.crt /run/flmnt-certs/node.key /run/cred/bolt/\ninstall -m 0444 -o neo4j -g neo4j /run/flmnt-ca.crt /run/cred/bolt/trusted/ca.crt\nprintf '%s\\n' \\\n  server.bolt.tls_level=REQUIRED \\\n  dbms.ssl.policy.bolt.enabled=true \\\n  dbms.ssl.policy.bolt.base_directory=/run/cred/bolt \\\n  dbms.ssl.policy.bolt.private_key=node.key \\\n  dbms.ssl.policy.bolt.public_certificate=node.crt \\\n  dbms.ssl.policy.bolt.client_auth=NONE \u003e\u003e /var/lib/neo4j/conf/neo4j.conf\nNEO4J_AUTH_FILE=/run/cred/auth exec tini -g -- /startup/docker-entrypoint.sh neo4j\n"
+        "install -m 0400 -o neo4j -g neo4j /run/secrets/flmnt-neo4j /run/cred/auth\ninstall -d -m 0700 -o neo4j -g neo4j /run/cred/bolt /run/cred/bolt/trusted\ninstall -m 0400 -o neo4j -g neo4j /run/flmnt-certs/node.crt /run/cred/bolt/\ninstall -m 0400 -o neo4j -g neo4j /run/secrets/flmnt-neo4j-tls-key /run/cred/bolt/node.key\ninstall -m 0444 -o neo4j -g neo4j /run/flmnt-ca.crt /run/cred/bolt/trusted/ca.crt\n[ -f /var/lib/neo4j/conf/neo4j.conf.image ] || cp -p /var/lib/neo4j/conf/neo4j.conf /var/lib/neo4j/conf/neo4j.conf.image\n{ cat /var/lib/neo4j/conf/neo4j.conf.image; printf '%s\\n' \\\n  server.bolt.tls_level=REQUIRED \\\n  dbms.ssl.policy.bolt.enabled=true \\\n  dbms.ssl.policy.bolt.base_directory=/run/cred/bolt \\\n  dbms.ssl.policy.bolt.private_key=node.key \\\n  dbms.ssl.policy.bolt.public_certificate=node.crt \\\n  dbms.ssl.policy.bolt.client_auth=NONE; } \u003e /var/lib/neo4j/conf/neo4j.conf\nNEO4J_AUTH_FILE=/run/cred/auth exec tini -g -- /startup/docker-entrypoint.sh neo4j\n"
       ],
       "environment": {
         "NEO4J_server_http_enabled": "false"
@@ -114,6 +130,10 @@
         {
           "source": "flmnt-neo4j",
           "target": "/run/secrets/flmnt-neo4j"
+        },
+        {
+          "source": "flmnt-neo4j-tls-key",
+          "target": "/run/secrets/flmnt-neo4j-tls-key"
         }
       ],
       "tmpfs": [
@@ -165,7 +185,7 @@
       "entrypoint": [
         "sh",
         "-c",
-        "umask 077\ninstall -d -m 0700 -o redis -g redis /tmp/tls\ninstall -m 0400 -o redis -g redis /run/flmnt-certs/node.crt /run/flmnt-certs/node.key /run/flmnt-ca.crt /tmp/tls/\n{\n  printf 'requirepass %s\\n' \"$$(cat /run/secrets/flmnt-redis)\"\n  printf '%s\\n' 'port 0' 'tls-port 6379' 'tls-cert-file /tmp/tls/node.crt' 'tls-key-file /tmp/tls/node.key' \\\n    'tls-ca-cert-file /tmp/tls/flmnt-ca.crt' 'tls-auth-clients no'\n} \u003e /tmp/redis.conf\ninstall -m 0400 -o redis -g redis /tmp/redis.conf /tmp/redis.run.conf\nexec setpriv --reuid=redis --regid=redis --init-groups redis-server /tmp/redis.run.conf --appendonly yes --dir /data\n"
+        "umask 077\ninstall -d -m 0700 -o redis -g redis /tmp/tls\ninstall -m 0400 -o redis -g redis /run/flmnt-certs/node.crt /run/flmnt-ca.crt /tmp/tls/\ninstall -m 0400 -o redis -g redis /run/secrets/flmnt-redis-tls-key /tmp/tls/node.key\n{\n  printf 'requirepass %s\\n' \"$$(cat /run/secrets/flmnt-redis)\"\n  printf '%s\\n' 'port 0' 'tls-port 6379' 'tls-cert-file /tmp/tls/node.crt' 'tls-key-file /tmp/tls/node.key' \\\n    'tls-ca-cert-file /tmp/tls/flmnt-ca.crt' 'tls-auth-clients no'\n} \u003e /tmp/redis.conf\ninstall -m 0400 -o redis -g redis /tmp/redis.conf /tmp/redis.run.conf\nexec setpriv --reuid=redis --regid=redis --init-groups redis-server /tmp/redis.run.conf --appendonly yes --dir /data\n"
       ],
       "image": "redis@sha256:2e3eb11462c4e3759e6972678dd051d150ff54b1e60714b3c33b701260172a90",
       "networks": {
@@ -175,6 +195,10 @@
         {
           "source": "flmnt-redis",
           "target": "/run/secrets/flmnt-redis"
+        },
+        {
+          "source": "flmnt-redis-tls-key",
+          "target": "/run/secrets/flmnt-redis-tls-key"
         }
       ],
       "volumes": [

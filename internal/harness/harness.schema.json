@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "contracts/adrs/harness.schema.json",
   "title": "HarnessServices",
-  "description": "FLMNT-ADR-013 \u00a71, N1 to N5 and P1 to P3: the OUTPUT OF `docker compose config --format json` for the baseline, or for the baseline stacked with a checkout's files (the rendered form: networks and secrets as maps and lists of objects, ports in long form, an unused network dropped, `env_file` folded into `environment`). Every image pinned by digest; only the MCP and the router publish, and only on 127.0.0.1; the stores, core, engine and the probe on the internal network alone; the MCP and the router on both; file-based secrets and no secret-named environment value; nothing privileged, on the host network, adding capabilities or mounting the Docker socket. A service a checkout adds sits on the edge network alone. Compose drops a network no service uses, so `flmnt-edge` is not required until the MCP or the router exists, and where present is not internal. That a stacked result leaves each baseline service's image, networks, secrets and ports as the baseline has them is a comparison of two files, tested by the fixture stacks, not stated here. Each service declares its listeners in `expose` (the stores' upstream defaults 2113, 7687 and 6379; core 4001, engine 4002, the MCP 8000, the router 4000; the probe none; the router's guard none of its own, in the router's network namespace on its 4000, the router then on 127.0.0.1:4010, FLMNT-SPEC-SRV-012), and flmnt's own four images, with the probe that runs core's, run non-root, read-only, with all capabilities dropped and no new privileges. Rewritten for the rendered form by the third amendment of 2026-11-12 to FLMNT-ADR-013 (Accepted, founder 2026-11-12).",
+  "description": "FLMNT-ADR-013 \u00a71, N1 to N5 and P1 to P3: the OUTPUT OF `docker compose config --format json` for the baseline, or for the baseline stacked with a checkout's files (the rendered form: networks and secrets as maps and lists of objects, ports in long form, an unused network dropped, `env_file` folded into `environment`). Every image pinned by digest; only the MCP and the router publish, and only on 127.0.0.1; the stores, core, engine and the probe on the internal network alone; the MCP and the router on both; the baseline's secrets sourced from the environment of the `docker compose` process (each names a FLMNT_SECRET_ variable, never a host file or an inline value; amendment of 2026-12-12, SL-1) and no secret-named environment value; nothing privileged, on the host network, adding capabilities or mounting the Docker socket. A service a checkout adds sits on the edge network alone. Compose drops a network no service uses, so `flmnt-edge` is not required until the MCP or the router exists, and where present is not internal. That a stacked result leaves each baseline service's image, networks, secrets and ports as the baseline has them is a comparison of two files, tested by the fixture stacks, not stated here. Each service declares its listeners in `expose` (the stores' upstream defaults 2113, 7687 and 6379; core 4001, engine 4002, the MCP 8000, the router 4000; the probe none; the router's guard none of its own, in the router's network namespace on its 4000, the router then on 127.0.0.1:4010, FLMNT-SPEC-SRV-012), and flmnt's own four images, with the probe that runs core's, run non-root, read-only, with all capabilities dropped and no new privileges. Rewritten for the rendered form by the third amendment of 2026-11-12 to FLMNT-ADR-013 (Accepted, founder 2026-11-12).",
   "type": "object",
   "required": [
     "services",
@@ -50,15 +50,50 @@
         "flmnt-redis"
       ],
       "additionalProperties": {
+        "description": "A secret a checkout adds: from a file (N5 bounds it to the volumes path and the checkout) or from the environment, never written into the file.",
         "type": "object",
-        "required": [
-          "file"
-        ],
-        "properties": {
-          "file": {
-            "type": "string",
-            "minLength": 1
+        "oneOf": [
+          {
+            "required": [
+              "file"
+            ]
+          },
+          {
+            "required": [
+              "environment"
+            ]
           }
+        ],
+        "not": {
+          "required": [
+            "content"
+          ]
+        }
+      },
+      "properties": {
+        "flmnt-eventstore": {
+          "$ref": "#/$defs/ownSecret"
+        },
+        "flmnt-neo4j": {
+          "$ref": "#/$defs/ownSecret"
+        },
+        "flmnt-redis": {
+          "$ref": "#/$defs/ownSecret"
+        },
+        "flmnt-local-identity": {
+          "$ref": "#/$defs/ownSecret"
+        },
+        "flmnt-host-credential": {
+          "$ref": "#/$defs/ownSecret"
+        },
+        "flmnt-eventstore-tls-key": {
+          "$ref": "#/$defs/ownSecret"
+        },
+        "flmnt-neo4j-tls-key": {
+          "$ref": "#/$defs/ownSecret"
+        },
+        "flmnt-redis-tls-key": {
+          "$ref": "#/$defs/ownSecret"
         }
       }
     },
@@ -102,7 +137,36 @@
                 "required": [
                   "source"
                 ]
-              }
+              },
+              "description": "the store's credential and its TLS key, each a secret (ADR-013 N2 and the harness CA amendment, as amended 2026-12-12, SL-1)",
+              "allOf": [
+                {
+                  "contains": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "const": "flmnt-eventstore"
+                      }
+                    },
+                    "required": [
+                      "source"
+                    ]
+                  }
+                },
+                {
+                  "contains": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "const": "flmnt-eventstore-tls-key"
+                      }
+                    },
+                    "required": [
+                      "source"
+                    ]
+                  }
+                }
+              ]
             },
             "expose": {
               "const": [
@@ -147,7 +211,36 @@
                 "required": [
                   "source"
                 ]
-              }
+              },
+              "description": "the store's credential and its TLS key, each a secret (ADR-013 N2 and the harness CA amendment, as amended 2026-12-12, SL-1)",
+              "allOf": [
+                {
+                  "contains": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "const": "flmnt-neo4j"
+                      }
+                    },
+                    "required": [
+                      "source"
+                    ]
+                  }
+                },
+                {
+                  "contains": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "const": "flmnt-neo4j-tls-key"
+                      }
+                    },
+                    "required": [
+                      "source"
+                    ]
+                  }
+                }
+              ]
             },
             "expose": {
               "const": [
@@ -192,7 +285,36 @@
                 "required": [
                   "source"
                 ]
-              }
+              },
+              "description": "the store's credential and its TLS key, each a secret (ADR-013 N2 and the harness CA amendment, as amended 2026-12-12, SL-1)",
+              "allOf": [
+                {
+                  "contains": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "const": "flmnt-redis"
+                      }
+                    },
+                    "required": [
+                      "source"
+                    ]
+                  }
+                },
+                {
+                  "contains": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "const": "flmnt-redis-tls-key"
+                      }
+                    },
+                    "required": [
+                      "source"
+                    ]
+                  }
+                }
+              ]
             },
             "expose": {
               "const": [
@@ -751,6 +873,33 @@
             "pattern": "^/"
           }
         }
+      }
+    },
+    "ownSecret": {
+      "description": "A secret of the baseline: compose reads it from the named variable of the `docker compose` process's environment, which `flmnt local up` fills from the OS keychain on every start; never a host file, never a value written into the file (FLMNT-ADR-013, amendment of 2026-12-12, SL-1).",
+      "type": "object",
+      "required": [
+        "environment"
+      ],
+      "properties": {
+        "environment": {
+          "type": "string",
+          "pattern": "^FLMNT_SECRET_[A-Z0-9_]+$"
+        }
+      },
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "file"
+            ]
+          },
+          {
+            "required": [
+              "content"
+            ]
+          }
+        ]
       }
     }
   }
