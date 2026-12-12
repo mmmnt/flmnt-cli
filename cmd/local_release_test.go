@@ -76,3 +76,36 @@ func TestLocalUpWithNothingCachedFetchesThePinnedReleaseVerifiesItCachesItAndRun
 		}
 	}
 }
+
+func TestLocalUpCachesNothingAndRunsNothingWhenTheFetchedBaselineIsNotSignedByFlmnt(t *testing.T) {
+	trust(t, newSigner(t))
+	releases := serveReleases(t)
+	releases.publish(t, newSigner(t), "v0.9.0-test", "services: {}\n")
+	pinRelease(t, "v0.9.0-test")
+	out, home, err := runLocalHarness(t, "", "up")
+	if err == nil || out != "" {
+		t.Fatalf("local up ran a fetched baseline another key signed: %q (%v)", out, err)
+	}
+	if !strings.Contains(err.Error(), "v0.9.0-test") || !strings.Contains(err.Error(), "compose.yaml") || !strings.Contains(err.Error(), "nothing was cached") {
+		t.Fatalf("the refusal does not name the release, the file and that nothing was cached: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".flmnt", "harness")); err == nil {
+		t.Fatal("a baseline that did not verify was cached")
+	}
+}
+
+func TestLocalUpNamesTheFileItCouldNotFetchAndCachesNothing(t *testing.T) {
+	release := newSigner(t)
+	trust(t, release)
+	releases := serveReleases(t)
+	releases.publish(t, release, "v0.9.0-test", "services: {}\n")
+	delete(releases.files, "v0.9.0-test/evidence.tar.gz.sig")
+	pinRelease(t, "v0.9.0-test")
+	out, home, err := runLocalHarness(t, "", "up")
+	if err == nil || out != "" || !strings.Contains(err.Error(), "evidence.tar.gz.sig") || !strings.Contains(err.Error(), "404") {
+		t.Fatalf("local up with a release missing a file: %q (%v)", out, err)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".flmnt", "harness")); err == nil {
+		t.Fatal("a partial release was cached")
+	}
+}
