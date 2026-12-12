@@ -60,7 +60,10 @@ var localUpCmd = &cobra.Command{
 	Short: "Start the local flmnt node",
 	Long: "Starts the local node: flmnt's baseline harness with the checkout's compose_files (.flmnt.json)\n" +
 		"stacked on it in order, every store's data kept under the node's volumes path (volumes_path in\n" +
-		".flmnt.json, default ~/.flmnt/volumes).",
+		".flmnt.json, default ~/.flmnt/volumes).\n\n" +
+		"A cached baseline (~/.flmnt/harness/compose.yaml) and the evidence bundle beside it are checked against\n" +
+		"flmnt's release key every time, before anything runs; a file the key did not sign is refused. The\n" +
+		"node's local identity (its sub) and the host credential's hash are written to its secrets first.",
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, _ []string) error { return runCompose(cmd, []string{"up", "-d"}) },
 }
