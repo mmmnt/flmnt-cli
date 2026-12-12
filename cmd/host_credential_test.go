@@ -82,3 +82,21 @@ func TestLoginLocalWritesOnlyTheCredentialsHashToTheNodesSecrets(t *testing.T) {
 	}
 	assertHashOf(t, hostCredentialHashFile(filepath.Join(os.Getenv("HOME"), ".flmnt", "volumes")), heldHostCredential(t))
 }
+
+func TestLoginLocalKeepsAHeldHostCredentialAndWritesItsHashAgain(t *testing.T) {
+	stubLocalLoginSeams(t)
+	stubIdentityRing(t)
+	deviceFlowNeverRuns(t)
+	t.Chdir(t.TempDir())
+	held, _, err := identity.EnsureHostCredential()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runLogin(t, "--local"); err != nil {
+		t.Fatal(err)
+	}
+	if got := heldHostCredential(t); got != held {
+		t.Fatal("a login replaced the held host credential")
+	}
+	assertHashOf(t, hostCredentialHashFile(filepath.Join(os.Getenv("HOME"), ".flmnt", "volumes")), held)
+}
