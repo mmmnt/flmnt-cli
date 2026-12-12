@@ -14,6 +14,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/mmmnt/flmnt-cli/v2/internal/auth"
 	"github.com/mmmnt/flmnt-cli/v2/internal/door"
 	"github.com/mmmnt/flmnt-cli/v2/internal/identity"
 	"github.com/spf13/cobra"
@@ -344,5 +345,26 @@ func TestARefusedConnectionTokenPassesThroughAndNoOperationIsSent(t *testing.T) 
 	_, stderr, err := runDoorVerb(t, "", "connection", "list", "--graphql-endpoint", endpoint)
 	if !errors.Is(err, errReported) || stderr != "CONNECTION_REQUIRED: no connection is known by this credential\nremedy: run flmnt login --local\n" || len(*got) != 0 {
 		t.Fatalf("%v: %q (%d sends)", err, stderr, len(*got))
+	}
+}
+
+func TestNoLoginsTokenIsEverSentToTheDoor(t *testing.T) {
+	token := freshJWT(t, testLocalSub)
+	origTok, origCfg := authHeaderLoadToken, authHeaderLoadConfig
+	t.Cleanup(func() { authHeaderLoadToken, authHeaderLoadConfig = origTok, origCfg })
+	authHeaderLoadToken = func(string) (auth.TokenSet, error) { return auth.TokenSet{AccessToken: token}, nil }
+	authHeaderLoadConfig = func() (auth.CLIConfig, error) {
+		return auth.CLIConfig{Login: auth.LoginLocal, ServerURL: "http://localhost:8000/mcp", Sub: testLocalSub}, nil
+	}
+	t.Setenv("FLMNT_TOKEN_URL", "http://localhost:8000/token")
+	t.Setenv("FLMNT_CLIENT_ID", cliTool)
+	endpoint, got := fakeRouter(t, listTwoPeople, `{"data":{"changeRole":{"status":201}}}`)
+	if _, stderr, err := runDoorVerb(t, "", "connection", "role", "i1", "write", "--graphql-endpoint", endpoint); err != nil {
+		t.Fatalf("%v: %s", err, stderr)
+	}
+	for _, s := range append(append([]doorSent{}, *got...), *tokenSends[endpoint]...) {
+		if strings.Contains(s.Auth, token) || strings.Contains(fmt.Sprint(s.Variables), token) {
+			t.Fatalf("a login's token was sent: %+v", s)
+		}
 	}
 }
