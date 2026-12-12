@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	neturl "net/url"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -27,6 +28,10 @@ type Config struct {
 	DeriveCmd       string // Stop: derive + import the finished session (default: "flmnt derive --hook")
 	Dir             string // project root; defaults to cwd
 	Proxy           bool   // when true, wire the local-proxy entry instead of the direct OAuth entry
+	// HostToolCredential is the per-tool host credential a host's setup opened for this checkout's tool
+	// (FLMNT-SPEC-PRV-016, MR-14). Set, the flmnt entry is <host>/h/<credential>/mcp?workspace=<project_id> and
+	// .mcp.json is written at mode 0600, because the entry carries it (GS-5; FLMNT-SEC-15).
+	HostToolCredential string
 }
 
 // ProjectConfigFile is the checkout's flmnt configuration. LegacyProjectConfigFile is the name it had
@@ -325,6 +330,12 @@ func writeMCPJSON(dir string, cfg Config, document map[string]json.RawMessage) e
 		out[k] = v
 	}
 	out["mcpServers"] = servers
+	if cfg.HostToolCredential != "" && !cfg.Proxy {
+		if err := os.Chmod(path, 0o600); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		return writeJSONMode(path, out, 0o600)
+	}
 	return writeJSON(path, out)
 }
 
@@ -335,6 +346,8 @@ func managedServer(cfg Config) (string, json.RawMessage, error) {
 	if cfg.Proxy {
 		name = proxyServerName
 		url = fmt.Sprintf("http://localhost:%d/mcp", cfg.ProxyPort)
+	} else if cfg.HostToolCredential != "" {
+		url = strings.TrimSuffix(strings.TrimSuffix(cfg.ServerURL, "/"), "/mcp") + "/h/" + cfg.HostToolCredential + "/mcp?workspace=" + neturl.QueryEscape(cfg.ProjectID)
 	}
 	entry, err := json.Marshal(map[string]string{"type": "http", "url": url})
 	return name, entry, err
