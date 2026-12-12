@@ -271,3 +271,13 @@ func TestADoorOperationCarriesItsConnectionTokenAsTheBearer(t *testing.T) {
 		t.Fatalf("Authorization sent: %q", (*got)[0].Auth)
 	}
 }
+
+func TestEachDoorOperationGetsItsOwnConnectionToken(t *testing.T) {
+	endpoint, got := fakeRouter(t, listTwoPeople, `{"data":{"changeRole":{"status":201}}}`)
+	if _, stderr, err := runDoorVerb(t, "", "connection", "role", "i1", "write", "--graphql-endpoint", endpoint); err != nil {
+		t.Fatalf("%v: %s", err, stderr)
+	}
+	if len(*tokenSends[endpoint]) != 2 || len(*got) != 2 || (*got)[0].Auth != "Bearer token-1" || (*got)[1].Auth != "Bearer token-2" {
+		t.Fatalf("%d tokens for %d operations: %q, %q", len(*tokenSends[endpoint]), len(*got), (*got)[0].Auth, (*got)[1].Auth)
+	}
+}
