@@ -6,6 +6,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/99designs/keyring"
+	"github.com/mmmnt/flmnt-cli/v2/internal/identity"
 )
 
 // runLocalHarness runs `flmnt local <args>` in a checkout holding cfg, with a stub docker on PATH
@@ -16,10 +19,20 @@ var dockerStub = "#!/bin/sh\necho \"$FLMNT_VOLUMES|$*\"\n"
 // beforeLocalHarness, when set, prepares the HOME runLocalHarness gives the CLI before it runs.
 var beforeLocalHarness func(t *testing.T, home string)
 
+// ringStubbed is set while a test holds an in-memory identity keyring (stubIdentityRing); runLocalHarness gives any
+// other test one of its own, so `flmnt local` never reaches the real keychain from a test.
+var ringStubbed bool
+
 func runLocalHarness(t *testing.T, cfg string, args ...string) (string, string, error) {
 	t.Helper()
 	home, project, bin := t.TempDir(), t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)
+	if !ringStubbed {
+		ring := keyring.NewArrayKeyring(nil)
+		orig := identity.OpenRing
+		identity.OpenRing = func() (keyring.Keyring, error) { return ring, nil }
+		t.Cleanup(func() { identity.OpenRing = orig })
+	}
 	if beforeLocalHarness != nil {
 		beforeLocalHarness(t, home)
 	}

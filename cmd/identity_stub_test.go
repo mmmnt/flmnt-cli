@@ -17,7 +17,8 @@ func stubIdentityRing(t *testing.T) {
 	ring := keyring.NewArrayKeyring(nil)
 	orig := identity.OpenRing
 	identity.OpenRing = func() (keyring.Keyring, error) { return ring, nil }
-	t.Cleanup(func() { identity.OpenRing = orig })
+	ringStubbed = true
+	t.Cleanup(func() { identity.OpenRing = orig; ringStubbed = false })
 }
 
 // stubLocalIdentity makes the local login the given identity (or its absence).
