@@ -2,8 +2,10 @@ package cmd
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
+	"strings"
 
 	"github.com/mmmnt/flmnt-cli/v2/internal/harness"
 	"github.com/mmmnt/flmnt-cli/v2/internal/identity"
@@ -47,10 +49,16 @@ func runCompose(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	env := append(os.Environ(), "FLMNT_VOLUMES="+volumes, "FLMNT_VOLUMES_PATH="+volumes)
+	if len(args) > 0 && args[0] == "up" {
+		if err := judgeStack(dir, pc, env); err != nil {
+			return err
+		}
+	}
 	c := exec.Command("docker", argv...)
 	c.Dir = dir
 	// A checkout's compose files read FLMNT_VOLUMES; flmnt's own compose.yaml reads FLMNT_VOLUMES_PATH.
-	c.Env = append(os.Environ(), "FLMNT_VOLUMES="+volumes, "FLMNT_VOLUMES_PATH="+volumes)
+	c.Env = env
 	c.Stdin, c.Stdout, c.Stderr = cmd.InOrStdin(), cmd.OutOrStdout(), cmd.ErrOrStderr()
 	return c.Run()
 }
@@ -95,4 +103,46 @@ var localComposeCmd = &cobra.Command{
 
 func init() {
 	localCmd.AddCommand(localUpCmd, localDownCmd, localStatusCmd, localComposeCmd)
+}
+
+// judgeStack renders the stack `local up` is about to run, as Compose merges it, and refuses it before anything runs
+// when harness.schema.json refuses the rendering (FLMNT-ADR-013 N5). A checkout with no baseline cached runs its own
+// files, which N5 does not govern.
+func judgeStack(dir string, pc *setup.ProjectConfig, env []string) error {
+	baseline, err := harness.Baseline()
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(baseline); err != nil {
+		return nil
+	}
+	stacked, err := renderStack(dir, pc, env)
+	if err != nil {
+		return err
+	}
+	reasons, err := harness.SchemaRefusals(stacked)
+	if err != nil {
+		return err
+	}
+	if len(reasons) > 0 {
+		return fmt.Errorf("local up refuses the stack and runs nothing (FLMNT-ADR-013 N5):\n  %s", strings.Join(reasons, "\n  "))
+	}
+	return nil
+}
+
+// renderStack is `docker compose config --format json` over the files `local up` would run.
+func renderStack(dir string, pc *setup.ProjectConfig, env []string) ([]byte, error) {
+	argv, err := harness.ComposeArgs(dir, pc, []string{"config", "--format", "json"})
+	if err != nil {
+		return nil, err
+	}
+	c := exec.Command("docker", argv...)
+	c.Dir, c.Env = dir, env
+	var stderr strings.Builder
+	c.Stderr = &stderr
+	out, err := c.Output()
+	if err != nil {
+		return nil, fmt.Errorf("docker compose could not render the stack: %v: %s", err, strings.TrimSpace(stderr.String()))
+	}
+	return out, nil
 }

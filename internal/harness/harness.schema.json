@@ -1,0 +1,757 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts/adrs/harness.schema.json",
+  "title": "HarnessServices",
+  "description": "FLMNT-ADR-013 \u00a71, N1 to N5 and P1 to P3: the OUTPUT OF `docker compose config --format json` for the baseline, or for the baseline stacked with a checkout's files (the rendered form: networks and secrets as maps and lists of objects, ports in long form, an unused network dropped, `env_file` folded into `environment`). Every image pinned by digest; only the MCP and the router publish, and only on 127.0.0.1; the stores, core, engine and the probe on the internal network alone; the MCP and the router on both; file-based secrets and no secret-named environment value; nothing privileged, on the host network, adding capabilities or mounting the Docker socket. A service a checkout adds sits on the edge network alone. Compose drops a network no service uses, so `flmnt-edge` is not required until the MCP or the router exists, and where present is not internal. That a stacked result leaves each baseline service's image, networks, secrets and ports as the baseline has them is a comparison of two files, tested by the fixture stacks, not stated here. Each service declares its listeners in `expose` (the stores' upstream defaults 2113, 7687 and 6379; core 4001, engine 4002, the MCP 8000, the router 4000; the probe none; the router's guard none of its own, in the router's network namespace on its 4000, the router then on 127.0.0.1:4010, FLMNT-SPEC-SRV-012), and flmnt's own four images, with the probe that runs core's, run non-root, read-only, with all capabilities dropped and no new privileges. Rewritten for the rendered form by the third amendment of 2026-11-12 to FLMNT-ADR-013 (Accepted, founder 2026-11-12).",
+  "type": "object",
+  "required": [
+    "services",
+    "networks",
+    "secrets"
+  ],
+  "properties": {
+    "networks": {
+      "type": "object",
+      "required": [
+        "flmnt-internal"
+      ],
+      "properties": {
+        "flmnt-internal": {
+          "type": "object",
+          "required": [
+            "internal"
+          ],
+          "properties": {
+            "internal": {
+              "const": true
+            }
+          }
+        },
+        "flmnt-edge": {
+          "type": "object",
+          "not": {
+            "required": [
+              "internal"
+            ],
+            "properties": {
+              "internal": {
+                "const": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "secrets": {
+      "type": "object",
+      "required": [
+        "flmnt-eventstore",
+        "flmnt-neo4j",
+        "flmnt-redis"
+      ],
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "services": {
+      "type": "object",
+      "required": [
+        "flmnt-eventstore",
+        "flmnt-neo4j",
+        "flmnt-redis",
+        "flmnt-core",
+        "flmnt-engine",
+        "flmnt-probe",
+        "flmnt-mcp",
+        "flmnt-router",
+        "flmnt-router-guard"
+      ],
+      "properties": {
+        "flmnt-eventstore": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/service"
+            }
+          ],
+          "properties": {
+            "networks": {
+              "type": "object",
+              "required": [
+                "flmnt-internal"
+              ],
+              "propertyNames": {
+                "enum": [
+                  "flmnt-internal"
+                ]
+              }
+            },
+            "secrets": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "source"
+                ]
+              }
+            },
+            "expose": {
+              "const": [
+                "2113"
+              ]
+            }
+          },
+          "not": {
+            "required": [
+              "ports"
+            ]
+          },
+          "required": [
+            "secrets",
+            "expose",
+            "networks"
+          ]
+        },
+        "flmnt-neo4j": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/service"
+            }
+          ],
+          "properties": {
+            "networks": {
+              "type": "object",
+              "required": [
+                "flmnt-internal"
+              ],
+              "propertyNames": {
+                "enum": [
+                  "flmnt-internal"
+                ]
+              }
+            },
+            "secrets": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "source"
+                ]
+              }
+            },
+            "expose": {
+              "const": [
+                "7687"
+              ]
+            }
+          },
+          "not": {
+            "required": [
+              "ports"
+            ]
+          },
+          "required": [
+            "secrets",
+            "expose",
+            "networks"
+          ]
+        },
+        "flmnt-redis": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/service"
+            }
+          ],
+          "properties": {
+            "networks": {
+              "type": "object",
+              "required": [
+                "flmnt-internal"
+              ],
+              "propertyNames": {
+                "enum": [
+                  "flmnt-internal"
+                ]
+              }
+            },
+            "secrets": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "source"
+                ]
+              }
+            },
+            "expose": {
+              "const": [
+                "6379"
+              ]
+            }
+          },
+          "not": {
+            "required": [
+              "ports"
+            ]
+          },
+          "required": [
+            "secrets",
+            "expose",
+            "networks"
+          ]
+        },
+        "flmnt-core": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/service"
+            },
+            {
+              "$ref": "#/$defs/ownService"
+            }
+          ],
+          "properties": {
+            "networks": {
+              "type": "object",
+              "required": [
+                "flmnt-internal"
+              ],
+              "propertyNames": {
+                "enum": [
+                  "flmnt-internal"
+                ]
+              }
+            },
+            "expose": {
+              "const": [
+                "4001"
+              ]
+            },
+            "secrets": {
+              "description": "core reads the node's local identity (FLMNT-SCAF-24, CP-7 370cb8d5) and the host credential's SHA-256 (FLMNT-SCAF-28; MR-12) from their own secrets",
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "source"
+                ]
+              },
+              "allOf": [
+                {
+                  "contains": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "const": "flmnt-local-identity"
+                      }
+                    },
+                    "required": [
+                      "source"
+                    ]
+                  }
+                },
+                {
+                  "contains": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "const": "flmnt-host-credential"
+                      }
+                    },
+                    "required": [
+                      "source"
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "not": {
+            "required": [
+              "ports"
+            ]
+          },
+          "required": [
+            "networks",
+            "expose",
+            "secrets"
+          ]
+        },
+        "flmnt-engine": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/service"
+            },
+            {
+              "$ref": "#/$defs/ownService"
+            }
+          ],
+          "properties": {
+            "networks": {
+              "type": "object",
+              "required": [
+                "flmnt-internal"
+              ],
+              "propertyNames": {
+                "enum": [
+                  "flmnt-internal"
+                ]
+              }
+            },
+            "expose": {
+              "const": [
+                "4002"
+              ]
+            },
+            "secrets": {
+              "description": "engine reads the node's local identity from its own secret, as core does (FLMNT-SCAF-27, RT-7 ce7af9fc)",
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "source"
+                ]
+              },
+              "contains": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "const": "flmnt-local-identity"
+                  }
+                },
+                "required": [
+                  "source"
+                ]
+              }
+            }
+          },
+          "not": {
+            "required": [
+              "ports"
+            ]
+          },
+          "required": [
+            "networks",
+            "expose",
+            "secrets"
+          ]
+        },
+        "flmnt-probe": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/service"
+            },
+            {
+              "$ref": "#/$defs/ownService"
+            }
+          ],
+          "properties": {
+            "networks": {
+              "type": "object",
+              "required": [
+                "flmnt-internal"
+              ],
+              "propertyNames": {
+                "enum": [
+                  "flmnt-internal"
+                ]
+              }
+            },
+            "secrets": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "source"
+                ]
+              }
+            }
+          },
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "ports"
+                ]
+              },
+              {
+                "required": [
+                  "expose"
+                ]
+              }
+            ]
+          },
+          "required": [
+            "networks"
+          ]
+        },
+        "flmnt-mcp": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/service"
+            },
+            {
+              "$ref": "#/$defs/ownService"
+            }
+          ],
+          "properties": {
+            "networks": {
+              "type": "object",
+              "required": [
+                "flmnt-internal",
+                "flmnt-edge"
+              ],
+              "propertyNames": {
+                "enum": [
+                  "flmnt-internal",
+                  "flmnt-edge"
+                ]
+              }
+            },
+            "ports": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "host_ip",
+                  "target",
+                  "published",
+                  "protocol"
+                ],
+                "properties": {
+                  "host_ip": {
+                    "const": "127.0.0.1"
+                  },
+                  "target": {
+                    "const": 8000
+                  },
+                  "published": {
+                    "const": "8000"
+                  },
+                  "protocol": {
+                    "const": "tcp"
+                  }
+                }
+              }
+            },
+            "expose": {
+              "const": [
+                "8000"
+              ]
+            }
+          },
+          "required": [
+            "networks",
+            "ports",
+            "expose"
+          ]
+        },
+        "flmnt-router": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/service"
+            }
+          ],
+          "properties": {
+            "networks": {
+              "type": "object",
+              "required": [
+                "flmnt-internal",
+                "flmnt-edge"
+              ],
+              "propertyNames": {
+                "enum": [
+                  "flmnt-internal",
+                  "flmnt-edge"
+                ]
+              }
+            },
+            "ports": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "host_ip",
+                  "target",
+                  "published",
+                  "protocol"
+                ],
+                "properties": {
+                  "host_ip": {
+                    "const": "127.0.0.1"
+                  },
+                  "target": {
+                    "const": 4000
+                  },
+                  "published": {
+                    "const": "4000"
+                  },
+                  "protocol": {
+                    "const": "tcp"
+                  }
+                }
+              }
+            },
+            "expose": {
+              "const": [
+                "4000"
+              ]
+            },
+            "command": {
+              "const": [
+                "/router",
+                "-config",
+                "/etc/flmnt/router.yaml"
+              ]
+            },
+            "volumes": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "object",
+                "required": [
+                  "target",
+                  "read_only"
+                ],
+                "properties": {
+                  "target": {
+                    "enum": [
+                      "/etc/flmnt/router.json",
+                      "/etc/flmnt/router.yaml"
+                    ]
+                  },
+                  "read_only": {
+                    "const": true
+                  }
+                }
+              }
+            }
+          },
+          "required": [
+            "command",
+            "expose",
+            "networks",
+            "ports",
+            "volumes"
+          ],
+          "description": "FLMNT-SPEC-SRV-007 (RT-1; ADR-013 R1): the router is configured by ci/release/router.yaml alone, mounted read-only, started with -config, and no environment entry",
+          "not": {
+            "required": [
+              "environment"
+            ]
+          }
+        },
+        "flmnt-router-guard": {
+          "description": "FLMNT-SPEC-SRV-012 (GQ-1 321484c5; AQ-1 189ab2c2): the router's guard, one of flmnt's own images, in the router's network namespace, where it owns 0.0.0.0:4000 and reaches the router on that namespace's loopback, 127.0.0.1:4010; it publishes, exposes and joins nothing of its own, since the router's 127.0.0.1:4000 is its listener",
+          "allOf": [
+            {
+              "$ref": "#/$defs/service"
+            },
+            {
+              "$ref": "#/$defs/ownService"
+            }
+          ],
+          "properties": {
+            "network_mode": {
+              "const": "service:flmnt-router"
+            },
+            "environment": {
+              "type": "object",
+              "required": [
+                "FLMNT_GUARD_LISTEN",
+                "FLMNT_GUARD_ROUTER_URL"
+              ],
+              "properties": {
+                "FLMNT_GUARD_LISTEN": {
+                  "const": "0.0.0.0:4000"
+                },
+                "FLMNT_GUARD_ROUTER_URL": {
+                  "const": "http://127.0.0.1:4010/graphql"
+                }
+              }
+            }
+          },
+          "required": [
+            "network_mode",
+            "environment"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "networks"
+                ]
+              },
+              {
+                "required": [
+                  "ports"
+                ]
+              },
+              {
+                "required": [
+                  "expose"
+                ]
+              },
+              {
+                "required": [
+                  "secrets"
+                ]
+              },
+              {
+                "required": [
+                  "volumes"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/addedService"
+      }
+    }
+  },
+  "$defs": {
+    "service": {
+      "type": "object",
+      "required": [
+        "image"
+      ],
+      "properties": {
+        "image": {
+          "type": "string",
+          "pattern": "@sha256:[0-9a-f]{64}$"
+        },
+        "ports": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "host_ip"
+            ],
+            "properties": {
+              "host_ip": {
+                "const": "127.0.0.1"
+              }
+            }
+          }
+        },
+        "privileged": {
+          "const": false
+        },
+        "network_mode": {
+          "not": {
+            "const": "host"
+          }
+        },
+        "cap_add": {
+          "maxItems": 0
+        },
+        "environment": {
+          "type": "object",
+          "propertyNames": {
+            "not": {
+              "pattern": "(?i)(PASSWORD|SECRET|TOKEN|CREDENTIAL|_AUTH|API_KEY|_KEY)$"
+            }
+          }
+        },
+        "volumes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "not": {
+                  "pattern": "docker\\.sock"
+                }
+              }
+            }
+          }
+        }
+      },
+      "not": {
+        "required": [
+          "env_file"
+        ]
+      }
+    },
+    "addedService": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/service"
+        }
+      ],
+      "properties": {
+        "networks": {
+          "type": "object",
+          "required": [
+            "flmnt-edge"
+          ],
+          "propertyNames": {
+            "enum": [
+              "flmnt-edge"
+            ]
+          }
+        }
+      },
+      "required": [
+        "networks"
+      ]
+    },
+    "ownService": {
+      "type": "object",
+      "required": [
+        "user",
+        "read_only",
+        "cap_drop",
+        "security_opt"
+      ],
+      "properties": {
+        "user": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(:[1-9][0-9]*)?$"
+        },
+        "read_only": {
+          "const": true
+        },
+        "cap_drop": {
+          "type": "array",
+          "contains": {
+            "const": "ALL"
+          }
+        },
+        "security_opt": {
+          "type": "array",
+          "contains": {
+            "const": "no-new-privileges:true"
+          }
+        },
+        "tmpfs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^/"
+          }
+        }
+      }
+    }
+  }
+}
