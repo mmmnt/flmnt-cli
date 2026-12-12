@@ -19,6 +19,9 @@ type Auth struct {
 	// Workspace is the id the token's url names (HA-2): the operation's own workspace once resolved, else the
 	// checkout's project_id. It does not bind a host act (SQ-2).
 	Workspace string
+	// NodeLevel asks for the token naming no workspace (FW-2, flmnt decision baf7315c): core signs it node:host and
+	// workspaces:all alone, enough for the workspace registry's commands and list on a node that may hold none.
+	NodeLevel bool
 }
 
 // cliClient is the client name the CLI's host url declares; core derives the CLI's client id from it (SQ-1).
@@ -42,10 +45,14 @@ func NewAuthenticated(endpoint string, a Auth) (*Client, error) {
 
 // issueToken asks core for this operation's connection token.
 func (c *Client) issueToken() (string, error) {
-	if c.auth.Workspace == "" {
+	target := "/h/" + c.auth.Credential + "/mcp?client=" + cliClient
+	switch {
+	case c.auth.NodeLevel:
+	case c.auth.Workspace == "":
 		return "", ErrNoWorkspace
+	default:
+		target += "&workspace=" + url.QueryEscape(c.auth.Workspace)
 	}
-	target := "/h/" + c.auth.Credential + "/mcp?client=" + cliClient + "&workspace=" + url.QueryEscape(c.auth.Workspace)
 	var out struct {
 		IssueConnectionToken struct {
 			Token string `json:"token"`
