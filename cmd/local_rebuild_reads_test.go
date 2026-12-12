@@ -74,7 +74,7 @@ func TestTheDefaultWorkspaceIsTheCheckoutsProjectAndNeverTheActiveOne(t *testing
 		noCheckout(dir)
 		_ = auth.SaveConfig(auth.CLIConfig{ActiveWorkspaceID: "6f9619ff-8b86-4d11-b42d-00c04fc964ff"})
 	}, "", "local", "progress", "--graphql-endpoint", endpoint)
-	if !errors.Is(err, errReported) || len(*got) != 0 || len(*tokenSends[endpoint]) != 0 {
+	if !errors.Is(err, errReported) || !strings.Contains(stderr, "no workspace named: pass --workspace <name or id>, or declare project_id in .flmnt.json\n") || len(*got) != 0 || len(*tokenSends[endpoint]) != 0 {
 		t.Fatalf("the active workspace is no default (HA-2): %v: %s (%d sends)", err, stderr, len(*got))
 	}
 }

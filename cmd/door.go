@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/mmmnt/flmnt-cli/v2/internal/apiclient"
-	"github.com/mmmnt/flmnt-cli/v2/internal/auth"
 	"github.com/mmmnt/flmnt-cli/v2/internal/door"
 	"github.com/mmmnt/flmnt-cli/v2/internal/env"
 	"github.com/mmmnt/flmnt-cli/v2/internal/httpx"
@@ -182,16 +181,11 @@ func doorWorkspace(cmd *cobra.Command, c *door.Client, allowDefault bool) (door.
 		if pc, err := setup.LoadProjectConfig(""); err == nil {
 			arg = pc.ProjectID
 		}
-		if arg == "" {
-			if cfg, err := auth.LoadConfig(); err == nil {
-				arg = cfg.ActiveWorkspaceID
-			}
-		}
 	}
 	if arg == "" {
 		hint := "pass --workspace <name or id>"
 		if allowDefault {
-			hint += ", declare project_id in .flmnt.json, or run `flmnt workspace use`"
+			hint += ", or declare project_id in .flmnt.json"
 		}
 		return door.Workspace{}, fmt.Errorf("no workspace named: %s", hint)
 	}
