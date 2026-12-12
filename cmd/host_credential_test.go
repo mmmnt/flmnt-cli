@@ -60,19 +60,21 @@ func hostCredentialHashFile(volumes string) string {
 	return filepath.Join(volumes, "secrets", "flmnt-host-credential")
 }
 
-func assertHashOf(t *testing.T, path, cred string) {
-	t.Helper()
-	raw, err := os.ReadFile(path)
+func hashOf(cred string) string {
 	sum := sha256.Sum256([]byte(cred))
-	if err != nil || string(raw) != hex.EncodeToString(sum[:]) {
-		t.Fatalf("%s holds %q (%v), want the credential's lower-case hex SHA-256", path, raw, err)
-	}
-	if info, _ := os.Stat(path); info.Mode().Perm() != 0o600 {
-		t.Fatalf("%s is %v, want 0600", path, info.Mode().Perm())
+	return hex.EncodeToString(sum[:])
+}
+
+// assertNoHashFile: the node's copy of the hash is handed to compose at each start, never written (SL-1).
+func assertNoHashFile(t *testing.T) {
+	t.Helper()
+	path := hostCredentialHashFile(filepath.Join(os.Getenv("HOME"), ".flmnt", "volumes"))
+	if _, err := os.Stat(path); err == nil {
+		t.Fatalf("%s was written: the node's secrets reach compose from the keychain, never a file", path)
 	}
 }
 
-func TestLoginLocalWritesOnlyTheCredentialsHashToTheNodesSecrets(t *testing.T) {
+func TestLoginLocalWritesNoFileForTheNode(t *testing.T) {
 	stubLocalLoginSeams(t)
 	stubIdentityRing(t)
 	deviceFlowNeverRuns(t)
@@ -80,10 +82,10 @@ func TestLoginLocalWritesOnlyTheCredentialsHashToTheNodesSecrets(t *testing.T) {
 	if _, err := runLogin(t, "--local"); err != nil {
 		t.Fatal(err)
 	}
-	assertHashOf(t, hostCredentialHashFile(filepath.Join(os.Getenv("HOME"), ".flmnt", "volumes")), heldHostCredential(t))
+	assertNoHashFile(t)
 }
 
-func TestLoginLocalKeepsAHeldHostCredentialAndWritesItsHashAgain(t *testing.T) {
+func TestLoginLocalKeepsAHeldHostCredential(t *testing.T) {
 	stubLocalLoginSeams(t)
 	stubIdentityRing(t)
 	deviceFlowNeverRuns(t)
@@ -98,7 +100,7 @@ func TestLoginLocalKeepsAHeldHostCredentialAndWritesItsHashAgain(t *testing.T) {
 	if got := heldHostCredential(t); got != held {
 		t.Fatal("a login replaced the held host credential")
 	}
-	assertHashOf(t, hostCredentialHashFile(filepath.Join(os.Getenv("HOME"), ".flmnt", "volumes")), held)
+	assertNoHashFile(t)
 }
 
 func TestLoginLocalRotateReplacesTheHostCredentialAndSaysCoreMustRestart(t *testing.T) {
@@ -118,21 +120,28 @@ func TestLoginLocalRotateReplacesTheHostCredentialAndSaysCoreMustRestart(t *test
 	if cred == old || !hostCredentialShape.MatchString(cred) {
 		t.Fatal("--rotate kept the old host credential")
 	}
-	assertHashOf(t, hostCredentialHashFile(filepath.Join(os.Getenv("HOME"), ".flmnt", "volumes")), cred)
-	if !strings.Contains(out, "Host credential rotated: restart core (`flmnt local compose restart flmnt-core`)") || strings.Contains(out, cred) {
+	assertNoHashFile(t)
+	// a restart keeps the secret a container holds; a re-created core reads the new hash (SL-1)
+	if !strings.Contains(out, "Host credential rotated: re-create core (`flmnt local compose up -d --force-recreate flmnt-core`)") || strings.Contains(out, cred) {
 		t.Fatalf("%q", out)
 	}
 }
 
-func TestLocalUpPlacesTheHeldHostCredentialsHashInItsVolumesPath(t *testing.T) {
+func TestLocalUpHandsComposeTheHeldHostCredentialsHashAndWritesNoFile(t *testing.T) {
 	stubIdentityRing(t)
 	cred, _, err := identity.EnsureHostCredential()
 	if err != nil {
 		t.Fatal(err)
 	}
 	volumes := t.TempDir()
+	dump := composeEnv(t)
 	if _, _, err := runLocalHarness(t, `{"compose_files":["compose.yaml"],"volumes_path":"`+volumes+`"}`, "up"); err != nil {
 		t.Fatal(err)
 	}
-	assertHashOf(t, hostCredentialHashFile(volumes), cred)
+	if got := handed(t, dump)["FLMNT_SECRET_HOST_CREDENTIAL"]; got != hashOf(cred) {
+		t.Fatalf("compose was handed FLMNT_SECRET_HOST_CREDENTIAL=%q, want the credential's lower-case hex SHA-256", got)
+	}
+	if _, err := os.Stat(hostCredentialHashFile(volumes)); err == nil {
+		t.Fatal("the hash was written to a file")
+	}
 }

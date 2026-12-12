@@ -30,18 +30,6 @@ func runCompose(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	if len(args) > 0 && args[0] == "up" {
-		if cred, err := identity.HostCredential(); err == nil {
-			if err := harness.WriteHostCredentialHash(volumes, cred); err != nil {
-				return err
-			}
-		}
-		if id, err := identity.Load(); err == nil {
-			if err := harness.WriteLocalIdentity(volumes, id.Sub, id.CreatedAt); err != nil {
-				return err
-			}
-		}
-	}
 	if err := harness.VerifyBaseline(); err != nil {
 		return err
 	}
@@ -59,6 +47,16 @@ func runCompose(cmd *cobra.Command, args []string) error {
 	}
 	if err := harness.WriteCertificates(volumes, secrets); err != nil {
 		return err
+	}
+	// the node's local identity, of which core reads the sub (CP-7, CP-16), and the host credential's hash (MR-12),
+	// when this machine holds them
+	if id, err := identity.Load(); err == nil {
+		if secrets.Values["flmnt-local-identity"], err = harness.LocalIdentityJSON(id.Sub, id.CreatedAt); err != nil {
+			return err
+		}
+	}
+	if cred, err := identity.HostCredential(); err == nil {
+		secrets.Values["flmnt-host-credential"] = harness.HostCredentialHash(cred)
 	}
 	env := append(os.Environ(), "FLMNT_VOLUMES="+volumes, "FLMNT_VOLUMES_PATH="+volumes)
 	// the node's secrets go to this compose process alone, from the keychain, on every call (ADR-013 SL-1)

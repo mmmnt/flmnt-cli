@@ -43,12 +43,9 @@ func runLocalLogin(cmd *cobra.Command) error {
 		return fmt.Errorf("clearing the hosted login: %w", err)
 	}
 	rotate, _ := cmd.Flags().GetBool("rotate")
-	cred, err := hostCredentialFor(rotate)
-	if err != nil {
+	// the credential stays in the keychain; its hash reaches the node from `flmnt local up` (ADR-013 SL-1)
+	if _, err := hostCredentialFor(rotate); err != nil {
 		return fmt.Errorf("local login refused: %w", err)
-	}
-	if err := placeHostCredentialHash(cred); err != nil {
-		return fmt.Errorf("writing the host credential's hash for the node: %w", err)
 	}
 	session := localSession(id, serverURL, loginNow())
 	if err := loginSaveConfig(session); err != nil {
@@ -56,7 +53,8 @@ func runLocalLogin(cmd *cobra.Command) error {
 	}
 	out := cmd.OutOrStdout()
 	if rotate {
-		fmt.Fprintln(out, "Host credential rotated: restart core (`flmnt local compose restart flmnt-core`) so it reads the new hash.")
+		// a restarted container keeps the secret it holds; a re-created one reads the new hash (ADR-013 SL-1)
+		fmt.Fprintln(out, "Host credential rotated: re-create core (`flmnt local compose up -d --force-recreate flmnt-core`) so it reads the new hash.")
 	}
 	fmt.Fprintf(out, "Local login recorded: sub %s (kept in %s)\n", id.Sub, identity.StorageDescription())
 	if formerly := id.Formerly(); len(formerly) > 0 {
