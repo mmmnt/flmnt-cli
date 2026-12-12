@@ -42,8 +42,12 @@ func runLocalLogin(cmd *cobra.Command) error {
 	if err != nil {
 		return fmt.Errorf("clearing the hosted login: %w", err)
 	}
-	if _, _, err := identity.EnsureHostCredential(); err != nil {
+	cred, _, err := identity.EnsureHostCredential()
+	if err != nil {
 		return fmt.Errorf("local login refused: %w", err)
+	}
+	if err := placeHostCredentialHash(cred); err != nil {
+		return fmt.Errorf("writing the host credential's hash for the node: %w", err)
 	}
 	session := localSession(id, serverURL, loginNow())
 	if err := loginSaveConfig(session); err != nil {

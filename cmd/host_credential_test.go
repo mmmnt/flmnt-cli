@@ -1,6 +1,8 @@
 package cmd
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -52,4 +54,31 @@ func TestLoginLocalMintsTheHostCredentialIntoTheKeychainAndNoFile(t *testing.T) 
 		t.Fatalf("%q is not shaped as host-credential.schema.json says", cred)
 	}
 	assertNoFileHolds(t, os.Getenv("HOME"), cred)
+}
+
+func hostCredentialHashFile(volumes string) string {
+	return filepath.Join(volumes, "secrets", "flmnt-host-credential")
+}
+
+func assertHashOf(t *testing.T, path, cred string) {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	sum := sha256.Sum256([]byte(cred))
+	if err != nil || string(raw) != hex.EncodeToString(sum[:]) {
+		t.Fatalf("%s holds %q (%v), want the credential's lower-case hex SHA-256", path, raw, err)
+	}
+	if info, _ := os.Stat(path); info.Mode().Perm() != 0o600 {
+		t.Fatalf("%s is %v, want 0600", path, info.Mode().Perm())
+	}
+}
+
+func TestLoginLocalWritesOnlyTheCredentialsHashToTheNodesSecrets(t *testing.T) {
+	stubLocalLoginSeams(t)
+	stubIdentityRing(t)
+	deviceFlowNeverRuns(t)
+	t.Chdir(t.TempDir())
+	if _, err := runLogin(t, "--local"); err != nil {
+		t.Fatal(err)
+	}
+	assertHashOf(t, hostCredentialHashFile(filepath.Join(os.Getenv("HOME"), ".flmnt", "volumes")), heldHostCredential(t))
 }
