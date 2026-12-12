@@ -106,3 +106,29 @@ func TestLocalUpRefusesACachedBaselineWhoseEvidenceBundleDoesNotVerifyAndRunsNot
 		t.Fatalf("local up ran with an evidence bundle the release key did not sign: %q (%v)", out, err)
 	}
 }
+
+func TestLocalUpRunsACachedBaselineAndEvidenceBundleTheReleaseKeySigned(t *testing.T) {
+	release := newSigner(t)
+	trust(t, release)
+	withBaseline(t, func(t *testing.T, home string) { cacheBaseline(t, home, release) })
+	out, home, err := runLocalHarness(t, "", "up")
+	want := "compose -f " + filepath.Join(home, ".flmnt", "harness", "compose.yaml") + " up -d\n"
+	if err != nil || !strings.HasSuffix(out, want) {
+		t.Fatalf("local up on a signed baseline: %q (%v), want docker %q", out, err, want)
+	}
+}
+
+func TestLocalUpRefusesACachedBaselineWithNoSignatureBesideItAndRunsNothing(t *testing.T) {
+	release := newSigner(t)
+	trust(t, release)
+	withBaseline(t, func(t *testing.T, home string) {
+		dir := cacheBaseline(t, home, release)
+		if err := os.Remove(filepath.Join(dir, "compose.yaml.sig")); err != nil {
+			t.Fatal(err)
+		}
+	})
+	out, _, err := runLocalHarness(t, "", "up")
+	if err == nil || out != "" || !strings.Contains(err.Error(), "no signature beside it") {
+		t.Fatalf("local up ran an unsigned baseline: %q (%v)", out, err)
+	}
+}
