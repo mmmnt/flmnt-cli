@@ -40,6 +40,9 @@ func runCompose(cmd *cobra.Command, args []string) error {
 			}
 		}
 	}
+	if err := harness.VerifyBaseline(); err != nil {
+		return err
+	}
 	argv, err := harness.ComposeArgs(dir, pc, args)
 	if err != nil {
 		return err

@@ -13,10 +13,16 @@ import (
 // dockerStub is the stub docker runLocalHarness puts on PATH.
 var dockerStub = "#!/bin/sh\necho \"$FLMNT_VOLUMES|$*\"\n"
 
+// beforeLocalHarness, when set, prepares the HOME runLocalHarness gives the CLI before it runs.
+var beforeLocalHarness func(t *testing.T, home string)
+
 func runLocalHarness(t *testing.T, cfg string, args ...string) (string, string, error) {
 	t.Helper()
 	home, project, bin := t.TempDir(), t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)
+	if beforeLocalHarness != nil {
+		beforeLocalHarness(t, home)
+	}
 	if err := os.WriteFile(filepath.Join(bin, "docker"), []byte(dockerStub), 0o755); err != nil {
 		t.Fatal(err)
 	}
