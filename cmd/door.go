@@ -189,8 +189,13 @@ func doorWorkspace(cmd *cobra.Command, c *door.Client, allowDefault bool) (door.
 		}
 		return door.Workspace{}, fmt.Errorf("no workspace named: %s", hint)
 	}
-	if uuidShape.MatchString(arg) {
-		return door.Workspace{ID: arg, Name: arg}, nil
+	ws := door.Workspace{ID: arg, Name: arg}
+	if !uuidShape.MatchString(arg) {
+		var err error
+		if ws, err = c.LookupWorkspace(arg); err != nil {
+			return ws, err
+		}
 	}
-	return c.LookupWorkspace(arg)
+	c.UseWorkspace(ws.ID)
+	return ws, nil
 }

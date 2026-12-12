@@ -34,6 +34,7 @@ func TestAnAbsenceIsDataAndExitsZero(t *testing.T) {
 	if err != nil || out != "No parity for lab book: no rebuild of this workspace has finished\n" {
 		t.Fatalf("%v: %q", err, out)
 	}
+	endpoint, _ = fakeRouter(t, lookupLabBook, parityAbsent)
 	out, _, err = runDoorVerb(t, "", "local", "parity", "--workspace", "lab book", "--json", "--graphql-endpoint", endpoint)
 	var v map[string]any
 	if err != nil || json.Unmarshal([]byte(out), &v) != nil || v["status"] != "not_found" || v["detail"] == "" {

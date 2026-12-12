@@ -54,3 +54,11 @@ func (c *Client) issueToken() (string, error) {
 	err := apiclient.New(c.Endpoint, "").Query(docIssueConnectionToken, map[string]any{"t": target, "h": map[string]string{"Host": c.auth.Host}}, &out)
 	return out.IssueConnectionToken.Token, err
 }
+
+// UseWorkspace makes id the workspace the following operations' tokens name: an operation's own workspace, once a
+// name has been resolved to it.
+func (c *Client) UseWorkspace(id string) {
+	if c.auth != nil {
+		c.auth.Workspace = id
+	}
+}

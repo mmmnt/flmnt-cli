@@ -295,3 +295,20 @@ func TestAWorkspaceIDIsTakenAsTheIDWithNoLookup(t *testing.T) {
 		t.Fatalf("the token names %s", v)
 	}
 }
+
+func TestAWorkspaceNameIsLookedUpUnderTheProjectsTokenAndTheActUnderTheResolvedOne(t *testing.T) {
+	endpoint, got := fakeRouter(t, lookupLabBook, progressShown)
+	if _, stderr, err := runDoorVerb(t, "", "local", "progress", "--workspace", "lab book", "--graphql-endpoint", endpoint); err != nil {
+		t.Fatalf("%v: %s", err, stderr)
+	}
+	tokens := *tokenSends[endpoint]
+	if len(*got) != 2 || !strings.Contains((*got)[0].Query, "workspaceLookup") || (*got)[0].Variables["w"] != "lab book" || len(tokens) != 2 {
+		t.Fatalf("sent: %+v", *got)
+	}
+	if lookup := tokens[0].Variables["t"].(string); !strings.HasSuffix(lookup, "&workspace="+doorProjectID) {
+		t.Fatalf("the lookup's token names %s", lookup)
+	}
+	if act := tokens[1].Variables["t"].(string); !strings.HasSuffix(act, "&workspace=6f9619ff-8b86-4d11-b42d-00c04fc964ff") {
+		t.Fatalf("the act's token names %s", act)
+	}
+}
