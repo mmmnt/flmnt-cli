@@ -17,7 +17,7 @@ case "$*" in
 *" config --format json"*)
   n=$(printf '%s\n' "$@" | grep -c '^-f$')
   if [ "$n" -gt 1 ]; then f="$FAKE_STACK_JSON"; else f="$FAKE_BASE_JSON"; fi
-  sed -e "s|/CHECKOUT|$(pwd -P)|g" -e "s|/VOLUMES|$FLMNT_VOLUMES_PATH|g" "$f" ;;
+  sed -e "s|/CHECKOUT|$(pwd)|g" -e "s|/VOLUMES|$FLMNT_VOLUMES_PATH|g" "$f" ;;
 *) echo "$FLMNT_VOLUMES|$*" ;;
 esac
 `
@@ -93,5 +93,15 @@ func TestLocalUpRefusesAStackThatChangesABaselineServicesImageAndRunsNothing(t *
 	}
 	if !strings.Contains(err.Error(), "its image differs from the baseline's") {
 		t.Fatalf("the refusal does not name the changed image: %v", err)
+	}
+}
+
+func TestLocalUpRefusesAStackThatMountsAHostPathOutsideTheVolumesPathAndTheCheckoutAndRunsNothing(t *testing.T) {
+	out, err := judgedStack(t, "refused-host-path")
+	if err == nil || strings.Contains(out, " up -d") {
+		t.Fatalf("local up ran a stack that mounts /etc: %q (%v)", out, err)
+	}
+	if !strings.Contains(err.Error(), "mounts the host path /etc, outside the volumes path and the checkout") {
+		t.Fatalf("the refusal does not name the host path: %v", err)
 	}
 }

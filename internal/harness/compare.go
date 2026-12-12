@@ -3,8 +3,10 @@ package harness
 import (
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"reflect"
 	"sort"
+	"strings"
 )
 
 // heldFields are the fields of a baseline service a stack may not change: FLMNT-ADR-013 N5's image, networks, secrets
@@ -35,7 +37,52 @@ func BaselineRefusals(baseline, stacked []byte, volumes, checkout string) ([]str
 			}
 		}
 	}
+	for _, name := range sortedKeys(stack.Services) {
+		volumesOf, _ := stack.Services[name]["volumes"].([]any)
+		for _, v := range volumesOf {
+			volume, _ := v.(map[string]any)
+			if volume["type"] != "bind" {
+				continue
+			}
+			source, _ := volume["source"].(string)
+			if !inside(source, volumes, checkout) {
+				reasons = append(reasons, fmt.Sprintf("%s: it mounts the host path %s, outside the volumes path and the checkout", name, source))
+			}
+		}
+	}
+	for _, kind := range []string{"secrets", "configs"} {
+		tops := stack.Secrets
+		if kind == "configs" {
+			tops = stack.Configs
+		}
+		for _, name := range sortedKeys(tops) {
+			if file, ok := tops[name]["file"].(string); ok && !inside(file, volumes, checkout) {
+				reasons = append(reasons, fmt.Sprintf("%s %s: its file %s is outside the volumes path and the checkout", kind, name, file))
+			}
+		}
+	}
 	return reasons, nil
+}
+
+// inside is lexical: an absolute path with no ".." that lies under one of the two roots, component by component.
+func inside(path, volumes, checkout string) bool {
+	if !filepath.IsAbs(path) {
+		return false
+	}
+	for _, part := range strings.Split(path, string(filepath.Separator)) {
+		if part == ".." {
+			return false
+		}
+	}
+	return under(path, volumes) || under(path, checkout)
+}
+
+func under(path, root string) bool {
+	if root == "" {
+		return false
+	}
+	rel, err := filepath.Rel(filepath.Clean(root), filepath.Clean(path))
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 type rendering struct {
