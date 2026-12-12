@@ -65,6 +65,12 @@ var setupCmd = &cobra.Command{
 			}
 		}
 
+		// A host's setup gives Claude Code its own per-tool host credential (MR-14), opened before anything is written.
+		hostToolCredential, err := openHostToolCredential(cmd, projectID)
+		if err != nil {
+			return err
+		}
+
 		cfg := setup.Config{
 			ServerURL:       serverURL,
 			ProjectID:       projectID,
@@ -76,6 +82,8 @@ var setupCmd = &cobra.Command{
 			SessionStartCmd: flmntCmd + " session-start",
 			BriefCmd:        flmntCmd + " brief",
 			DeriveCmd:       flmntCmd + " derive --hook",
+
+			HostToolCredential: hostToolCredential,
 		}
 
 		if err := setup.Run(cfg); err != nil {
@@ -87,6 +95,8 @@ var setupCmd = &cobra.Command{
 		fmt.Fprintf(out, "  project                → %s (%s) — this repo records here regardless of the active workspace\n", projectName, projectID)
 		if proxy {
 			fmt.Fprintf(out, "  .mcp.json              → flmnt-proxy @ http://localhost:%d/mcp (run `flmnt proxy`; other servers preserved)\n", proxyPort)
+		} else if hostToolCredential != "" {
+			fmt.Fprintf(out, "  .mcp.json              → flmnt, Claude Code's own host credential in the url (mode 0600; other servers preserved)\n")
 		} else {
 			fmt.Fprintf(out, "  .mcp.json              → flmnt (direct, OAuth on first /mcp; other servers preserved)\n")
 		}

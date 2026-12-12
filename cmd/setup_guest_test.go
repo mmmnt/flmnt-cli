@@ -368,6 +368,9 @@ func TestASetupWhoseURLMatchesNoRecordedHostIsTheHostsOwnSetupAsBefore(t *testin
 	if err := connect.Record(connect.Host{ServerURL: host.origin, Code: guestCode}); err != nil {
 		t.Fatal(err)
 	}
+	// the host's own setup opens Claude Code's per-tool host credential on this machine's door (MR-14)
+	door, _ := fakeRouter(t, `{"data":{"openHostConnection":{"status":201,"connectionId":"c","token":"tool-credential"}}}`)
+	stubHostToolClient(t, door)
 	resetFlags(rootCmd)
 	resetFlags(setupCmd)
 	var out, errb bytes.Buffer
@@ -385,7 +388,7 @@ func TestASetupWhoseURLMatchesNoRecordedHostIsTheHostsOwnSetupAsBefore(t *testin
 		MCPServers map[string]map[string]string `json:"mcpServers"`
 	}
 	_ = json.Unmarshal(raw, &mcp)
-	if len(mcp.MCPServers) != 1 || mcp.MCPServers["flmnt"]["url"] != "http://127.0.0.1:1/mcp" {
+	if len(mcp.MCPServers) != 1 || mcp.MCPServers["flmnt"]["url"] != "http://127.0.0.1:1/h/tool-credential/mcp?workspace=6f9619ff-8b86-4d11-b42d-00c04fc964ff" {
 		t.Fatalf(".mcp.json: %s", raw)
 	}
 	if _, err := os.Stat(".flmnt.json"); err != nil {

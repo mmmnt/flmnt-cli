@@ -8,6 +8,8 @@ import (
 
 func TestSetupCommandInstallsSessionStartAndGateHooks(t *testing.T) {
 	isolateHookEnv(t)
+	door, _ := fakeRouter(t, `{"data":{"openHostConnection":{"status":201,"connectionId":"c","token":"tool-credential"}}}`)
+	stubHostToolClient(t, door)
 	c, stdout, _ := hookTestCmd("")
 	c.Flags().Int("proxy-port", 9876, "")
 	c.Flags().String("corpus-project", "", "")
