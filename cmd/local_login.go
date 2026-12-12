@@ -42,7 +42,8 @@ func runLocalLogin(cmd *cobra.Command) error {
 	if err != nil {
 		return fmt.Errorf("clearing the hosted login: %w", err)
 	}
-	cred, _, err := identity.EnsureHostCredential()
+	rotate, _ := cmd.Flags().GetBool("rotate")
+	cred, err := hostCredentialFor(rotate)
 	if err != nil {
 		return fmt.Errorf("local login refused: %w", err)
 	}
@@ -54,6 +55,9 @@ func runLocalLogin(cmd *cobra.Command) error {
 		return fmt.Errorf("recording the session: %w", err)
 	}
 	out := cmd.OutOrStdout()
+	if rotate {
+		fmt.Fprintln(out, "Host credential rotated: restart core (`flmnt local compose restart flmnt-core`) so it reads the new hash.")
+	}
 	fmt.Fprintf(out, "Local login recorded: sub %s (kept in %s)\n", id.Sub, identity.StorageDescription())
 	if formerly := id.Formerly(); len(formerly) > 0 {
 		fmt.Fprintf(out, "This machine formerly answered as %s; the history travels with the identity so those records link to the same account.\n", joinComma(formerly))

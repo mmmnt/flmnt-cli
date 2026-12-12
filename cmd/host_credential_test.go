@@ -100,3 +100,26 @@ func TestLoginLocalKeepsAHeldHostCredentialAndWritesItsHashAgain(t *testing.T) {
 	}
 	assertHashOf(t, hostCredentialHashFile(filepath.Join(os.Getenv("HOME"), ".flmnt", "volumes")), held)
 }
+
+func TestLoginLocalRotateReplacesTheHostCredentialAndSaysCoreMustRestart(t *testing.T) {
+	stubLocalLoginSeams(t)
+	stubIdentityRing(t)
+	deviceFlowNeverRuns(t)
+	t.Chdir(t.TempDir())
+	old, _, err := identity.EnsureHostCredential()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := runLogin(t, "--local", "--rotate")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cred := heldHostCredential(t)
+	if cred == old || !hostCredentialShape.MatchString(cred) {
+		t.Fatal("--rotate kept the old host credential")
+	}
+	assertHashOf(t, hostCredentialHashFile(filepath.Join(os.Getenv("HOME"), ".flmnt", "volumes")), cred)
+	if !strings.Contains(out, "Host credential rotated: restart core (`flmnt local compose restart flmnt-core`)") || strings.Contains(out, cred) {
+		t.Fatalf("%q", out)
+	}
+}

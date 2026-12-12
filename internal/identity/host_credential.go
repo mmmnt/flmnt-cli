@@ -62,3 +62,8 @@ func mintHostCredential() (string, error) {
 	}
 	return cred, nil
 }
+
+// RotateHostCredential replaces the held host credential in the keyring with a new one.
+func RotateHostCredential() (string, error) {
+	return mintHostCredential()
+}

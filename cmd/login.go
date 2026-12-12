@@ -167,6 +167,7 @@ func init() {
 	loginCmd.Flags().String("device-url", "", "Device-authorization endpoint (with --device)")
 	loginCmd.Flags().Bool("local", false, "record the local identity (derived from this machine and the OS user), make the local server the session, and obtain the harness token through the local broker's device grant")
 	loginCmd.Flags().String("admin-url", localadmin.DefaultBaseURL, "with --local: the local broker's admin listener the CLI approves its own device code through")
+	loginCmd.Flags().Bool("rotate", false, "with --local: replace the host credential in the keychain with a new one (restart core afterwards)")
 	loginCmd.Flags().Bool("new", false, "with --local: mint a new local identity (a fresh salt, a new sub) and keep the old sub in the identity's history")
 	rootCmd.AddCommand(loginCmd)
 }
