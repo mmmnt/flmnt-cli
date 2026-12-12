@@ -121,3 +121,24 @@ func TestLocalUpHandsEachStoresTLSKeyForTheCertificateItWritesSignedByTheNodesCA
 		}
 	}
 }
+
+func TestEveryLocalCommandHandsComposeTheSameSecretsFromTheKeychain(t *testing.T) {
+	stubIdentityRing(t)
+	cfg := `{"compose_files":["compose.yaml"],"volumes_path":"` + t.TempDir() + `"}`
+	var first map[string]string
+	for _, args := range [][]string{{"up"}, {"status"}, {"down"}, {"compose", "start"}} {
+		dump := composeEnv(t)
+		if _, _, err := runLocalHarness(t, cfg, args...); err != nil {
+			t.Fatalf("local %v: %v", args, err)
+		}
+		got := handed(t, dump)
+		if got["FLMNT_SECRET_REDIS"] == "" || got["FLMNT_SECRET_REDIS_TLS_KEY"] == "" {
+			t.Fatalf("local %v handed compose no secrets: %v", args, got)
+		}
+		if first == nil {
+			first = got
+		} else if got["FLMNT_SECRET_REDIS"] != first["FLMNT_SECRET_REDIS"] || got["FLMNT_SECRET_REDIS_TLS_KEY"] != first["FLMNT_SECRET_REDIS_TLS_KEY"] {
+			t.Fatalf("local %v handed other secrets than local up", args)
+		}
+	}
+}
