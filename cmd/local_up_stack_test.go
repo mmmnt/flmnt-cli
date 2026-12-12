@@ -85,3 +85,13 @@ func TestLocalUpRunsAStackedResultTheSchemaAndTheBaselineAccept(t *testing.T) {
 		t.Fatalf("local up did not run a stack that adds a service on flmnt-edge alone: %q (%v)", out, err)
 	}
 }
+
+func TestLocalUpRefusesAStackThatChangesABaselineServicesImageAndRunsNothing(t *testing.T) {
+	out, err := judgedStack(t, "refused-baseline-image-changed")
+	if err == nil || strings.Contains(out, " up -d") {
+		t.Fatalf("local up ran a stack that swaps a baseline store's image: %q (%v)", out, err)
+	}
+	if !strings.Contains(err.Error(), "its image differs from the baseline's") {
+		t.Fatalf("the refusal does not name the changed image: %v", err)
+	}
+}

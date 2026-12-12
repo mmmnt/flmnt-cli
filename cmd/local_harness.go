@@ -51,7 +51,7 @@ func runCompose(cmd *cobra.Command, args []string) error {
 	}
 	env := append(os.Environ(), "FLMNT_VOLUMES="+volumes, "FLMNT_VOLUMES_PATH="+volumes)
 	if len(args) > 0 && args[0] == "up" {
-		if err := judgeStack(dir, pc, env); err != nil {
+		if err := judgeStack(dir, pc, volumes, env); err != nil {
 			return err
 		}
 	}
@@ -108,7 +108,7 @@ func init() {
 // judgeStack renders the stack `local up` is about to run, as Compose merges it, and refuses it before anything runs
 // when harness.schema.json refuses the rendering (FLMNT-ADR-013 N5). A checkout with no baseline cached runs its own
 // files, which N5 does not govern.
-func judgeStack(dir string, pc *setup.ProjectConfig, env []string) error {
+func judgeStack(dir string, pc *setup.ProjectConfig, volumes string, env []string) error {
 	baseline, err := harness.Baseline()
 	if err != nil {
 		return err
@@ -124,6 +124,15 @@ func judgeStack(dir string, pc *setup.ProjectConfig, env []string) error {
 	if err != nil {
 		return err
 	}
+	rendered, err := renderCompose(dir, env, "compose", "-f", baseline, "config", "--format", "json")
+	if err != nil {
+		return err
+	}
+	held, err := harness.BaselineRefusals(rendered, stacked, volumes, dir)
+	if err != nil {
+		return err
+	}
+	reasons = append(reasons, held...)
 	if len(reasons) > 0 {
 		return fmt.Errorf("local up refuses the stack and runs nothing (FLMNT-ADR-013 N5):\n  %s", strings.Join(reasons, "\n  "))
 	}
@@ -136,6 +145,11 @@ func renderStack(dir string, pc *setup.ProjectConfig, env []string) ([]byte, err
 	if err != nil {
 		return nil, err
 	}
+	return renderCompose(dir, env, argv...)
+}
+
+// renderCompose runs one rendering docker compose call and returns what it printed.
+func renderCompose(dir string, env []string, argv ...string) ([]byte, error) {
 	c := exec.Command("docker", argv...)
 	c.Dir, c.Env = dir, env
 	var stderr strings.Builder
