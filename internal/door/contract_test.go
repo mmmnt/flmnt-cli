@@ -20,7 +20,6 @@ var notSentFromHere = map[string]string{
 	"openConnection":    "CD-3 (1a7c6dbc): a remote guest's setup reaches it through the host's MCP url, after the freeze",
 	"tunnelState":       "TQ-1 (de1c73b8): FLMNT-SPEC-SRV-012's guard reads it; `connection tunnel on|off` issues only the commands (TN-3, 44fe5834)",
 	"healthStatus":      "FLMNT-SPEC-HLT-001: read by the node's health probe; EXT-05 names no CLI verb over it",
-	"listWorkspaces":    "FLMNT-SPEC-WSP-004, an MCP tool's read (MR-16); EXT-05 names no CLI verb over it",
 	"perToolProvenance": "FLMNT-SPEC-PRV-008, an MCP tool's read; EXT-05 names no CLI verb over it",
 
 	"correctMistake":            memoryTool,

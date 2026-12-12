@@ -1,5 +1,5 @@
-# FLMNT-SPEC-SRV-005's committed SDL, vendored from mmmnt/flmnt main at ea6c890 (crates/flmnt-core/src/features/subgraph/subgraph.graphql,
-# last changed in ab90de10c81965c9ddc09cf1fec4d1a515ae5ac6). Refresh it with that path at a newer commit.
+# FLMNT-SPEC-SRV-005's committed SDL, vendored from mmmnt/flmnt build/rank-183-184-fw (crates/flmnt-core/src/features/subgraph/subgraph.graphql,
+# ranks 183 and 184). Refresh it with that path at a newer commit.
 """
 FLMNT-ADR-003 §4's absence, key for key: a read that found nothing, as data.
 """
@@ -43,6 +43,7 @@ type ConnectionToken {
 
 type ConnectionsList {
 	people: [Person!]!
+	host: [HostTool!]!
 }
 
 """
@@ -92,6 +93,22 @@ Whether writes are paused (HLT-3).
 """
 type HealthWrites {
 	paused: Boolean!
+}
+
+"""
+One of this machine's tools holding a live per-tool host credential (FLMNT-SPEC-PRV-016), in the workspace it was
+opened for.
+"""
+type HostTool {
+	clientId: ID!
+	connectionId: ID!
+	workspace: ID!
+	openedAt: String!
+	"""
+	When the tool was last seen in its workspace (FLMNT-SPEC-PRV-013's cache), an ISO 8601 date-time; null when none
+	is recorded.
+	"""
+	lastSeen: String
 }
 
 """
@@ -149,6 +166,24 @@ type Mutation {
 	End one tool's connection (FLMNT-SPEC-PRV-006).
 	"""
 	deleteConnection(sub: ID!, clientId: ID!, workspace: ID): Acknowledgement! @requiresScopes(scopes: [["node:host"]])
+	"""
+	Open a per-tool host credential for one of this machine's tools in a workspace (FLMNT-SPEC-PRV-016; rank 183):
+	the tool is named, never its client id, which the command derives (183-1); the credential is given out once.
+	"""
+	openHostConnection(tool: String!, workspace: ID!): ConnectionAnswer! @requiresScopes(scopes: [["node:host"]])
+	"""
+	Register a workspace on this node (FLMNT-SPEC-WSP-001; rank 184, FW-1): its id the one the caller chose, else one
+	the command mints and answers. The import's cause is given in process only, never here.
+	"""
+	registerWorkspace(name: String!, workspaceId: ID): WorkspaceAnswer! @requiresScopes(scopes: [["node:host"]])
+	"""
+	Rename a live workspace (FLMNT-SPEC-WSP-002; rank 184, FW-3).
+	"""
+	renameWorkspace(workspaceId: ID!, name: String!): Acknowledgement! @requiresScopes(scopes: [["node:host"]])
+	"""
+	Start a workspace's deletion (FLMNT-SPEC-WSP-003; rank 184, FW-3): 201 when it starts, 200 when it had.
+	"""
+	deleteWorkspace(workspaceId: ID!): Acknowledgement! @requiresScopes(scopes: [["node:host"]])
 	"""
 	Declare the host's tunnel (FLMNT-SPEC-PRV-011): appends tunnel.declared {} on connections::registry and answers
 	201, or answers 200 and appends nothing while a tunnel is declared (RC-3).
@@ -328,9 +363,10 @@ type Query {
 	tunnelState: TunnelStateAnswer!
 	"""
 	The live workspaces, oldest first (FLMNT-SPEC-WSP-004); a token without `workspaces:all` lists its own alone
-	(MR-16).
+	(MR-16). `workspaces:all` admits it without `memory:read`: the node-level token of a fresh node, which names no
+	workspace, lists them all (FW-2; FLMNT-SPEC-SRV-005 subgraph_workspaces.feat, baf7315c).
 	"""
-	listWorkspaces: WorkspaceList! @requiresScopes(scopes: [["memory:read"]])
+	listWorkspaces: WorkspaceList! @requiresScopes(scopes: [["memory:read"], ["workspaces:all"]])
 	"""
 	The workspace's streams (FLMNT-SPEC-MEM-018), or its absence.
 	"""
@@ -482,6 +518,14 @@ type Workspace {
 	name: String!
 	by: ID!
 	at: String!
+}
+
+"""
+A registration's acknowledgement: its status, and the id RegisterWorkspace minted; null when the caller chose it.
+"""
+type WorkspaceAnswer {
+	status: Int!
+	id: ID
 }
 
 type WorkspaceList {
