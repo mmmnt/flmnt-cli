@@ -42,6 +42,9 @@ func runLocalLogin(cmd *cobra.Command) error {
 	if err != nil {
 		return fmt.Errorf("clearing the hosted login: %w", err)
 	}
+	if _, _, err := identity.EnsureHostCredential(); err != nil {
+		return fmt.Errorf("local login refused: %w", err)
+	}
 	session := localSession(id, serverURL, loginNow())
 	if err := loginSaveConfig(session); err != nil {
 		return fmt.Errorf("recording the session: %w", err)
