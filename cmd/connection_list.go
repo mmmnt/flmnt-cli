@@ -32,10 +32,10 @@ var connectionListCmd = doorCommand(&cobra.Command{
 // renderConnections prints one block per person (sub, invite id, workspace, role) and one row per tool
 // (client id, connection id, opened at, last seen); an invite nobody has opened is "(not opened)", and a
 // tool with no last seen recorded is "last seen never", so every tool row has the same shape (LSG-4).
+// This machine's own tools follow in their own block, each with its workspace (PT-3 (a)).
 func renderConnections(w io.Writer, list door.Connections) {
 	if len(list.People) == 0 {
 		fmt.Fprintln(w, "No invites.")
-		return
 	}
 	for i, p := range list.People {
 		if i > 0 {
@@ -50,13 +50,24 @@ func renderConnections(w io.Writer, list door.Connections) {
 			fmt.Fprintln(w, "  no tools connected")
 		}
 		for _, t := range p.Tools {
-			lastSeen := "never"
-			if t.LastSeen != nil {
-				lastSeen = *t.LastSeen
-			}
-			fmt.Fprintf(w, "  %s  connection %s  opened %s  last seen %s\n", t.ClientID, t.ConnectionID, t.OpenedAt, lastSeen)
+			fmt.Fprintf(w, "  %s  connection %s  opened %s  last seen %s\n", t.ClientID, t.ConnectionID, t.OpenedAt, seen(t.LastSeen))
 		}
 	}
+	if len(list.Host) == 0 {
+		return
+	}
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "this machine")
+	for _, t := range list.Host {
+		fmt.Fprintf(w, "  %s  workspace %s  connection %s  opened %s  last seen %s\n", t.ClientID, t.Workspace, t.ConnectionID, t.OpenedAt, seen(t.LastSeen))
+	}
+}
+
+func seen(lastSeen *string) string {
+	if lastSeen == nil {
+		return "never"
+	}
+	return *lastSeen
 }
 
 func init() {

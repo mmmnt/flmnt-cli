@@ -99,3 +99,25 @@ func TestConnectionListJSONCarriesLastSeenAndLeavesItOutWhenNoneIsRecorded(t *te
 		t.Fatalf("a tool with no last seen carries no lastSeen key (LSG-1): %s", out)
 	}
 }
+
+// listWithHost is the door's answer with this machine's own tools in their own block (PT-3 (a)): one seen, one not.
+const listWithHost = `{"data":{"listConnections":{"people":[],"host":[{"clientId":"claude-code","connectionId":"h1","workspace":"6f9619ff-8b86-4d11-b42d-00c04fc964ff","openedAt":"2026-12-12T08:00:00Z","lastSeen":"2026-12-12T09:00:00Z"},{"clientId":"cursor","connectionId":"h2","workspace":"7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d","openedAt":"2026-12-12T08:30:00Z","lastSeen":null}]}}}`
+
+func TestConnectionListShowsThisMachinesToolsInTheirOwnBlockWithWorkspaceAndLastSeen(t *testing.T) {
+	endpoint, sent := fakeRouter(t, listWithHost)
+	out, stderr, err := runDoorVerb(t, "", "connection", "list", "--graphql-endpoint", endpoint)
+	if err != nil {
+		t.Fatalf("%v: %s", err, stderr)
+	}
+	if len(*sent) != 1 || !strings.Contains((*sent)[0].Query, "host { clientId connectionId workspace openedAt lastSeen }") {
+		t.Fatalf("the document does not select the host block: %+v", *sent)
+	}
+	want := "No invites.\n" +
+		"\n" +
+		"this machine\n" +
+		"  claude-code  workspace 6f9619ff-8b86-4d11-b42d-00c04fc964ff  connection h1  opened 2026-12-12T08:00:00Z  last seen 2026-12-12T09:00:00Z\n" +
+		"  cursor  workspace 7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d  connection h2  opened 2026-12-12T08:30:00Z  last seen never\n"
+	if out != want {
+		t.Fatalf("got:\n%s\nwant:\n%s", out, want)
+	}
+}

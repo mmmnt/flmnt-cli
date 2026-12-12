@@ -17,7 +17,7 @@ var (
 	docCreateInvite = register("createInvite",
 		`mutation ($w: ID!, $r: String, $k: String) { createInvite(workspace: $w, role: $r, idempotencyKey: $k) { status inviteId code } }`)
 	docListConnections = register("listConnections",
-		`query { listConnections { people { sub inviteId workspace role tools { clientId connectionId openedAt lastSeen } } } }`)
+		`query { listConnections { people { sub inviteId workspace role tools { clientId connectionId openedAt lastSeen } } host { clientId connectionId workspace openedAt lastSeen } } }`)
 	docChangeRole = register("changeRole",
 		`mutation ($s: ID!, $r: String!, $w: ID) { changeRole(sub: $s, role: $r, workspace: $w) { status } }`)
 	docDeleteInvite = register("deleteInvite",
@@ -105,9 +105,19 @@ type Person struct {
 	Tools     []Tool  `json:"tools"`
 }
 
-// Connections is ListConnections' answer, grouped by person (HELD-99).
+// HostTool is one of this machine's own tools, in the workspace its connection names (PT-3 (a)).
+type HostTool struct {
+	ClientID     string  `json:"clientId"`
+	ConnectionID string  `json:"connectionId"`
+	Workspace    string  `json:"workspace"`
+	OpenedAt     string  `json:"openedAt"`
+	LastSeen     *string `json:"lastSeen,omitempty"`
+}
+
+// Connections is ListConnections' answer, grouped by person (HELD-99), with this machine's own tools apart.
 type Connections struct {
-	People []Person `json:"people"`
+	People []Person   `json:"people"`
+	Host   []HostTool `json:"host"`
 }
 
 // ListConnections reads who is connected.
