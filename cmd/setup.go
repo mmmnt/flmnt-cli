@@ -122,7 +122,7 @@ func resolveSetupProject(cmd *cobra.Command, arg string) (id, name string, err e
 }
 
 func resolveSetupProjectOnThisMachine(cmd *cobra.Command, arg string) (id, name string, err error) {
-	c, cerr := newDoorClient(cmd)
+	c, cerr := newSetupLookupClient(cmd)
 	if cerr != nil {
 		return arg, arg, nil
 	}

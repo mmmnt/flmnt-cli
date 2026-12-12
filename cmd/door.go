@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
+	"regexp"
 	"strings"
 
 	"github.com/mmmnt/flmnt-cli/v2/internal/apiclient"
@@ -12,6 +14,7 @@ import (
 	"github.com/mmmnt/flmnt-cli/v2/internal/door"
 	"github.com/mmmnt/flmnt-cli/v2/internal/env"
 	"github.com/mmmnt/flmnt-cli/v2/internal/httpx"
+	"github.com/mmmnt/flmnt-cli/v2/internal/identity"
 	"github.com/mmmnt/flmnt-cli/v2/internal/setup"
 	"github.com/spf13/cobra"
 )
@@ -42,7 +45,42 @@ func resolveDoorEndpoint(cmd *cobra.Command) string {
 }
 
 var newDoorClient = func(cmd *cobra.Command) (*door.Client, error) {
+	cred, err := identity.HostCredential()
+	if err != nil {
+		return nil, err
+	}
+	return door.NewAuthenticated(resolveDoorEndpoint(cmd), door.Auth{Credential: cred, Host: doorHost(cmd), Workspace: tokenWorkspace(cmd)})
+}
+
+// newSetupLookupClient is the client host `setup` resolves --project through, as before MR-19: host setup's own
+// change waits on the per-tool host credential amendment (HOST-AUTH.md, PT).
+var newSetupLookupClient = func(cmd *cobra.Command) (*door.Client, error) {
 	return door.New(resolveDoorEndpoint(cmd), doorToken(cmd))
+}
+
+// doorHost is the loopback host:port the CLI's host url is addressed to: the loopback server's, else the MCP's
+// published 127.0.0.1:8000. A credential resolves from anywhere (rule 2); a loopback Host keeps the request clear of
+// rule 3's markers.
+func doorHost(cmd *cobra.Command) string {
+	if u, err := url.Parse(resolveAuthServerURL(cmd)); err == nil && u.Host != "" && httpx.IsLoopback(u.String()) {
+		return u.Host
+	}
+	return "127.0.0.1:8000"
+}
+
+// uuidShape is a workspace id (HA-2, 165cbdce): a value shaped so is the id, anything else a name.
+var uuidShape = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+
+// tokenWorkspace is the workspace the connection token's url names: --workspace when it is an id, else the
+// checkout's project_id, else none (refused before anything is sent).
+func tokenWorkspace(cmd *cobra.Command) string {
+	if f := cmd.Flags().Lookup("workspace"); f != nil && uuidShape.MatchString(f.Value.String()) {
+		return f.Value.String()
+	}
+	if pc, err := setup.LoadProjectConfig(""); err == nil && uuidShape.MatchString(pc.ProjectID) {
+		return pc.ProjectID
+	}
+	return ""
 }
 
 // doorToken is the harness token the door verbs send: the one `flmnt login --local` stored under the

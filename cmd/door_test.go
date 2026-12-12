@@ -14,7 +14,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/mmmnt/flmnt-cli/v2/internal/auth"
+	"github.com/mmmnt/flmnt-cli/v2/internal/door"
 	"github.com/mmmnt/flmnt-cli/v2/internal/identity"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -140,50 +140,6 @@ func TestInvitePrintsTheCodeOnceAndSendsNoHeaderWithoutALogin(t *testing.T) {
 	}
 }
 
-/*
-A local login's door verbs send the harness token `flmnt login --local` stored under the session's
-
-	loopback server URL, as every other loopback command does (flmnt 78e9695d): the router the door is
-	federated behind requires it. A hosted login's token is never sent to the door.
-*/
-func TestTheDoorVerbsSendTheLocalLoginsTokenAndNeverAHostedOne(t *testing.T) {
-	for name, tc := range map[string]struct {
-		session auth.CLIConfig
-		want    string
-	}{
-		"local login":  {auth.CLIConfig{Login: auth.LoginLocal, ServerURL: "http://localhost:8000/mcp", Sub: testLocalSub}, "Bearer "},
-		"hosted login": {auth.CLIConfig{Login: auth.LoginHosted, ServerURL: "https://mcp.production.flmnt.ai/mcp"}, ""},
-	} {
-		t.Run(name, func(t *testing.T) {
-			token := freshJWT(t, testLocalSub)
-			if tc.want != "" {
-				tc.want += token
-			}
-			var asked []string
-			origTok, origCfg := authHeaderLoadToken, authHeaderLoadConfig
-			t.Cleanup(func() { authHeaderLoadToken, authHeaderLoadConfig = origTok, origCfg })
-			authHeaderLoadToken = func(serverURL string) (auth.TokenSet, error) {
-				asked = append(asked, serverURL)
-				return auth.TokenSet{AccessToken: token}, nil
-			}
-			authHeaderLoadConfig = func() (auth.CLIConfig, error) { return tc.session, nil }
-			t.Setenv("FLMNT_TOKEN_URL", "http://localhost:8000/token")
-			t.Setenv("FLMNT_CLIENT_ID", cliTool)
-
-			endpoint, got := fakeRouter(t, `{"data":{"listConnections":{"people":[]}}}`)
-			if _, stderr, err := runDoorVerb(t, "", "connection", "list", "--graphql-endpoint", endpoint); err != nil {
-				t.Fatalf("%v: %s", err, stderr)
-			}
-			if (*got)[0].Auth != tc.want {
-				t.Fatalf("Authorization sent: %q, want %q", (*got)[0].Auth, tc.want)
-			}
-			if tc.want == "" && len(asked) != 0 {
-				t.Fatalf("a hosted login's token was read for the door: %v", asked)
-			}
-		})
-	}
-}
-
 func TestARepeatedInvitePrintsAlreadyIssued(t *testing.T) {
 	endpoint, _ := fakeRouter(t, lookupLabBook, inviteRepeat)
 	out, _, err := runDoorVerb(t, "", "connection", "invite", "--workspace", "lab book", "--graphql-endpoint", endpoint)
@@ -249,10 +205,13 @@ func TestADoorVerbRefusesAnEndpointOffThisMachineBeforeSendingAnything(t *testin
 
 func TestTheDoorEndpointComesFromTheCheckout(t *testing.T) {
 	endpoint, got := fakeRouter(t, lookupLabBook, inviteMinted)
-	t.Setenv("HOME", t.TempDir())
+	stubIdentityRing(t)
+	if _, _, err := identity.EnsureHostCredential(); err != nil {
+		t.Fatal(err)
+	}
 	dir := t.TempDir()
 	t.Chdir(dir)
-	writeFile(t, dir+"/.flmnt.json", `{"local_graphql_endpoint":"`+endpoint+`"}`)
+	writeFile(t, dir+"/.flmnt.json", `{"project_id":"`+doorProjectID+`","local_graphql_endpoint":"`+endpoint+`"}`)
 	resetFlags(rootCmd)
 	var out, errb bytes.Buffer
 	rootCmd.SetOut(&out)
@@ -290,3 +249,20 @@ func writeFile(t *testing.T, path, body string) {
 
 // noCheckout removes the checkout runDoorVerb declares: the verb then runs with no project_id.
 func noCheckout(dir string) { _ = os.Remove(filepath.Join(dir, ".flmnt.json")) }
+
+func TestADoorVerbFirstIssuesItsConnectionTokenWithTheHostCredential(t *testing.T) {
+	endpoint, got := fakeRouter(t, `{"data":{"listConnections":{"people":[]}}}`)
+	if _, stderr, err := runDoorVerb(t, "", "connection", "list", "--graphql-endpoint", endpoint); err != nil {
+		t.Fatalf("%v: %s", err, stderr)
+	}
+	cred, _ := identity.HostCredential()
+	tokens := *tokenSends[endpoint]
+	if len(tokens) != 1 || len(*got) != 1 || tokens[0].Query != door.Documents()["issueConnectionToken"] || tokens[0].Auth != "" {
+		t.Fatalf("token requests %+v, operations %d", tokens, len(*got))
+	}
+	v := tokens[0].Variables
+	h, _ := v["h"].(map[string]any)
+	if v["t"] != "/h/"+cred+"/mcp?client=flmnt-cli&workspace="+doorProjectID || len(h) != 1 || h["Host"] != "127.0.0.1:8000" || len(v) != 2 {
+		t.Fatalf("variables: %+v", v)
+	}
+}

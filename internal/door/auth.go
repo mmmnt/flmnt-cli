@@ -1,0 +1,56 @@
+package door
+
+import (
+	"errors"
+	"net/url"
+
+	"github.com/mmmnt/flmnt-cli/v2/internal/apiclient"
+)
+
+// Auth is how the CLI authenticates at the door (MR-19, SQ-1, flmnt decisions 853be73c and 44fe5834): before each
+// operation it asks core for a connection token with its host url, the host credential at /h/, client=flmnt-cli and
+// a workspace, and then sends the operation with that token as its bearer. A token lives 60 seconds, so each
+// operation gets its own, as the MCP's requests do.
+type Auth struct {
+	// Credential is the host credential the keychain holds (HA-1); it travels only in the token request's target.
+	Credential string
+	// Host is the loopback host:port the target is addressed to.
+	Host string
+	// Workspace is the id the token's url names (HA-2): the operation's own workspace once resolved, else the
+	// checkout's project_id. It does not bind a host act (SQ-2).
+	Workspace string
+}
+
+// cliClient is the client name the CLI's host url declares; core derives the CLI's client id from it (SQ-1).
+const cliClient = "flmnt-cli"
+
+var docIssueConnectionToken = register("issueConnectionToken",
+	`mutation ($t: String!, $h: JSON!) { issueConnectionToken(target: $t, headers: $h) { token } }`)
+
+// ErrNoWorkspace: the token's url needs a workspace id, and none was given or declared.
+var ErrNoWorkspace = errors.New("no workspace for the connection token: pass --workspace <id>, or declare project_id in .flmnt.json")
+
+// NewAuthenticated builds a client that issues a connection token before each operation.
+func NewAuthenticated(endpoint string, a Auth) (*Client, error) {
+	c, err := New(endpoint, "")
+	if err != nil {
+		return nil, err
+	}
+	c.auth = &a
+	return c, nil
+}
+
+// issueToken asks core for this operation's connection token.
+func (c *Client) issueToken() (string, error) {
+	if c.auth.Workspace == "" {
+		return "", ErrNoWorkspace
+	}
+	target := "/h/" + c.auth.Credential + "/mcp?client=" + cliClient + "&workspace=" + url.QueryEscape(c.auth.Workspace)
+	var out struct {
+		IssueConnectionToken struct {
+			Token string `json:"token"`
+		} `json:"issueConnectionToken"`
+	}
+	err := apiclient.New(c.Endpoint, "").Query(docIssueConnectionToken, map[string]any{"t": target, "h": map[string]string{"Host": c.auth.Host}}, &out)
+	return out.IssueConnectionToken.Token, err
+}

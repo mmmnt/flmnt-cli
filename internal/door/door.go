@@ -39,6 +39,7 @@ type Client struct {
 	Endpoint string
 	gql      *apiclient.Client
 	newKey   func() string
+	auth     *Auth
 }
 
 // New builds a client for endpoint, refusing one that is not loopback before anything is sent. token is
@@ -82,5 +83,10 @@ func DocumentNames() []string {
 }
 
 func (c *Client) send(document string, variables map[string]any, out any) error {
+	if c.auth != nil {
+		if _, err := c.issueToken(); err != nil {
+			return err
+		}
+	}
 	return c.gql.Query(document, variables, out)
 }

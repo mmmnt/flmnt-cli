@@ -61,25 +61,21 @@ func runWithCheckout(t *testing.T, args ...string) (string, string, error) {
 	return out.String(), errb.String(), err
 }
 
-func TestTheDefaultWorkspaceIsTheCheckoutsProjectThenTheActiveOne(t *testing.T) {
+func TestTheDefaultWorkspaceIsTheCheckoutsProjectAndNeverTheActiveOne(t *testing.T) {
 	endpoint, got := fakeRouter(t, lookupLabBook, progressShown)
-	t.Setenv("HOME", t.TempDir())
-	_ = auth.SaveConfig(auth.CLIConfig{ActiveWorkspaceID: "active-ws"})
-	dir := t.TempDir()
-	t.Chdir(dir)
-	writeFile(t, dir+"/.flmnt.json", `{"project_id":"pinned-ws"}`)
-	if _, stderr, err := runWithCheckout(t, "local", "progress", "--graphql-endpoint", endpoint); err != nil {
+	if _, stderr, err := runDoorVerb(t, "", "local", "progress", "--graphql-endpoint", endpoint); err != nil {
 		t.Fatalf("%v: %s", err, stderr)
 	}
-	if (*got)[0].Variables["w"] != "pinned-ws" {
-		t.Fatalf("the checkout's project_id comes first: %+v", (*got)[0].Variables)
+	if (*got)[0].Variables["w"] != doorProjectID {
+		t.Fatalf("the checkout's project_id is the default: %+v", (*got)[0].Variables)
 	}
-	t.Chdir(t.TempDir())
-	if _, stderr, err := runWithCheckout(t, "local", "progress", "--graphql-endpoint", endpoint); err != nil {
-		t.Fatalf("%v: %s", err, stderr)
-	}
-	if (*got)[2].Variables["w"] != "active-ws" {
-		t.Fatalf("then the active workspace: %+v", (*got)[2].Variables)
+	endpoint, got = fakeRouter(t, lookupLabBook, progressShown)
+	_, stderr, err := runDoorVerbWith(t, func(dir string) {
+		noCheckout(dir)
+		_ = auth.SaveConfig(auth.CLIConfig{ActiveWorkspaceID: "6f9619ff-8b86-4d11-b42d-00c04fc964ff"})
+	}, "", "local", "progress", "--graphql-endpoint", endpoint)
+	if !errors.Is(err, errReported) || len(*got) != 0 || len(*tokenSends[endpoint]) != 0 {
+		t.Fatalf("the active workspace is no default (HA-2): %v: %s (%d sends)", err, stderr, len(*got))
 	}
 }
 

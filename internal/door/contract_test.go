@@ -17,12 +17,11 @@ import (
 // ways: a document the SDL does not accept fails, and an operation the SDL exports that no document sends
 // fails, unless it is named below with the ruling that keeps it out of this machine's CLI.
 var notSentFromHere = map[string]string{
-	"openConnection":       "CD-3 (1a7c6dbc): a remote guest's setup reaches it through the host's MCP url, after the freeze",
-	"issueConnectionToken": "FLMNT-SPEC-PRV-015 (MR-12): the MCP issues it for each request it forwards; the CLI presents the token it is given (SQ-1, 44fe5834)",
-	"tunnelState":          "TQ-1 (de1c73b8): FLMNT-SPEC-SRV-012's guard reads it; `connection tunnel on|off` issues only the commands (TN-3, 44fe5834)",
-	"healthStatus":         "FLMNT-SPEC-HLT-001: read by the node's health probe; EXT-05 names no CLI verb over it",
-	"listWorkspaces":       "FLMNT-SPEC-WSP-004, an MCP tool's read (MR-16); EXT-05 names no CLI verb over it",
-	"perToolProvenance":    "FLMNT-SPEC-PRV-008, an MCP tool's read; EXT-05 names no CLI verb over it",
+	"openConnection":    "CD-3 (1a7c6dbc): a remote guest's setup reaches it through the host's MCP url, after the freeze",
+	"tunnelState":       "TQ-1 (de1c73b8): FLMNT-SPEC-SRV-012's guard reads it; `connection tunnel on|off` issues only the commands (TN-3, 44fe5834)",
+	"healthStatus":      "FLMNT-SPEC-HLT-001: read by the node's health probe; EXT-05 names no CLI verb over it",
+	"listWorkspaces":    "FLMNT-SPEC-WSP-004, an MCP tool's read (MR-16); EXT-05 names no CLI verb over it",
+	"perToolProvenance": "FLMNT-SPEC-PRV-008, an MCP tool's read; EXT-05 names no CLI verb over it",
 
 	"correctMistake":            memoryTool,
 	"createConversationStream":  memoryTool,
