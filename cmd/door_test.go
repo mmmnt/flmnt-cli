@@ -320,3 +320,11 @@ func TestAWorkspaceNameWithNoProjectIDIsRefusedBeforeAnythingIsSent(t *testing.T
 		t.Fatalf("%v: %s (%d sends)", err, stderr, len(*got))
 	}
 }
+
+func TestWithNoHostCredentialADoorVerbIsRefusedNamingLocalLogin(t *testing.T) {
+	endpoint, got := fakeRouter(t, `{"data":{"listConnections":{"people":[]}}}`)
+	_, stderr, err := runDoorVerbWith(t, func(string) { stubIdentityRing(t) }, "", "connection", "list", "--graphql-endpoint", endpoint)
+	if !errors.Is(err, errReported) || !strings.Contains(stderr, "run `flmnt login --local`") || len(*got) != 0 || len(*tokenSends[endpoint]) != 0 {
+		t.Fatalf("%v: %s (%d sends)", err, stderr, len(*got))
+	}
+}
