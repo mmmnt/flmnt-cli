@@ -281,3 +281,17 @@ func TestEachDoorOperationGetsItsOwnConnectionToken(t *testing.T) {
 		t.Fatalf("%d tokens for %d operations: %q, %q", len(*tokenSends[endpoint]), len(*got), (*got)[0].Auth, (*got)[1].Auth)
 	}
 }
+
+func TestAWorkspaceIDIsTakenAsTheIDWithNoLookup(t *testing.T) {
+	const id = "6f9619ff-8b86-4d11-b42d-00c04fc964ff"
+	endpoint, got := fakeRouter(t, progressShown)
+	if _, stderr, err := runDoorVerb(t, "", "local", "progress", "--workspace", id, "--graphql-endpoint", endpoint); err != nil {
+		t.Fatalf("%v: %s", err, stderr)
+	}
+	if len(*got) != 1 || strings.Contains((*got)[0].Query, "workspaceLookup") || (*got)[0].Variables["w"] != id {
+		t.Fatalf("sent: %+v", *got)
+	}
+	if v := (*tokenSends[endpoint])[0].Variables["t"].(string); !strings.HasSuffix(v, "&workspace="+id) {
+		t.Fatalf("the token names %s", v)
+	}
+}

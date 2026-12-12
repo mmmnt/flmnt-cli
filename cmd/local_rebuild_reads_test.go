@@ -62,7 +62,7 @@ func runWithCheckout(t *testing.T, args ...string) (string, string, error) {
 }
 
 func TestTheDefaultWorkspaceIsTheCheckoutsProjectAndNeverTheActiveOne(t *testing.T) {
-	endpoint, got := fakeRouter(t, lookupLabBook, progressShown)
+	endpoint, got := fakeRouter(t, progressShown)
 	if _, stderr, err := runDoorVerb(t, "", "local", "progress", "--graphql-endpoint", endpoint); err != nil {
 		t.Fatalf("%v: %s", err, stderr)
 	}
