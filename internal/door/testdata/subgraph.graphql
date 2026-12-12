@@ -1,4 +1,4 @@
-# FLMNT-SPEC-SRV-005's committed SDL, vendored from mmmnt/flmnt build/rank-183-184-fw (crates/flmnt-core/src/features/subgraph/subgraph.graphql,
+# FLMNT-SPEC-SRV-005's committed SDL, vendored from mmmnt/flmnt main at 770d7de (crates/flmnt-core/src/features/subgraph/subgraph.graphql,
 # ranks 183 and 184). Refresh it with that path at a newer commit.
 """
 FLMNT-ADR-003 §4's absence, key for key: a read that found nothing, as data.
