@@ -4,15 +4,18 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/mmmnt/flmnt-cli/v2/internal/auth"
+	"github.com/mmmnt/flmnt-cli/v2/internal/identity"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )
@@ -23,21 +26,35 @@ type doorSent struct {
 	Auth      string         `json:"-"`
 }
 
+// tokenSends holds, per fake router, the issueConnectionToken requests it answered itself (MR-19): every operation
+// a door verb sends is preceded by one, answered `token-<n>`, and they are kept apart from the operations a test
+// scripts bodies for.
+var tokenSends = map[string]*[]doorSent{}
+
 // fakeRouter answers each request with the next body (the last one repeats) and records what it got.
 func fakeRouter(t *testing.T, bodies ...string) (string, *[]doorSent) {
 	t.Helper()
 	var mu sync.Mutex
 	var got []doorSent
+	var tokens []doorSent
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var s doorSent
 		_ = json.NewDecoder(r.Body).Decode(&s)
 		s.Auth = r.Header.Get("Authorization")
 		mu.Lock()
+		if strings.Contains(s.Query, "issueConnectionToken") {
+			tokens = append(tokens, s)
+			n := len(tokens)
+			mu.Unlock()
+			_, _ = io.WriteString(w, fmt.Sprintf(`{"data":{"issueConnectionToken":{"token":"token-%d"}}}`, n))
+			return
+		}
 		body := bodies[min(len(got), len(bodies)-1)]
 		got = append(got, s)
 		mu.Unlock()
 		_, _ = io.WriteString(w, body)
 	}))
+	tokenSends[srv.URL+"/graphql"] = &tokens
 	t.Cleanup(srv.Close)
 	return srv.URL + "/graphql", &got
 }
@@ -56,11 +73,30 @@ func resetFlags(c *cobra.Command) {
 	}
 }
 
-// runDoorVerb runs `flmnt <args>` in an empty HOME and working directory, so no checkout or login leaks in.
+// doorProjectID is the checkout's project_id runDoorVerb declares: the workspace a door verb's token names when the
+// verb names none (HA-2, 165cbdce).
+const doorProjectID = "a3bb189e-8bf9-4888-9912-ace4e6543002"
+
+// runDoorVerb runs `flmnt <args>` in an empty HOME and a checkout declaring doorProjectID, with a host credential held
+// in an in-memory keyring (HA-1), so no real checkout, login or keychain leaks in.
 func runDoorVerb(t *testing.T, stdin string, args ...string) (stdout, stderr string, err error) {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir())
-	t.Chdir(t.TempDir())
+	return runDoorVerbWith(t, nil, stdin, args...)
+}
+
+// runDoorVerbWith is runDoorVerb with prep run in the checkout, after it is set up and before the verb runs.
+func runDoorVerbWith(t *testing.T, prep func(dir string), stdin string, args ...string) (stdout, stderr string, err error) {
+	t.Helper()
+	stubIdentityRing(t)
+	if _, _, err := identity.EnsureHostCredential(); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	t.Chdir(dir)
+	writeFile(t, filepath.Join(dir, ".flmnt.json"), `{"project_id":"`+doorProjectID+`"}`)
+	if prep != nil {
+		prep(dir)
+	}
 	t.Setenv("FLMNT_GRAPHQL_ENDPOINT", "")
 	t.Setenv("FILAMENT_GRAPHQL_ENDPOINT", "")
 	t.Setenv("FLMNT_SERVER_URL", "")
@@ -251,3 +287,6 @@ func writeFile(t *testing.T, path, body string) {
 		t.Fatal(err)
 	}
 }
+
+// noCheckout removes the checkout runDoorVerb declares: the verb then runs with no project_id.
+func noCheckout(dir string) { _ = os.Remove(filepath.Join(dir, ".flmnt.json")) }

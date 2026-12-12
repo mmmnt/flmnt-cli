@@ -88,6 +88,10 @@ func TestTunnelOnWritesNoFileOnThisMachine(t *testing.T) {
 		t.Fatalf("%v: %s", err, stderr)
 	}
 	cwd, _ := os.Getwd()
+	if raw, err := os.ReadFile(".flmnt.json"); err != nil || string(raw) != `{"project_id":"`+doorProjectID+`"}` {
+		t.Fatalf("the checkout's .flmnt.json changed: %q (%v)", raw, err)
+	}
+	_ = os.Remove(".flmnt.json")
 	for _, dir := range []string{cwd, os.Getenv("HOME")} {
 		entries, err := os.ReadDir(dir)
 		if err != nil || len(entries) != 0 {

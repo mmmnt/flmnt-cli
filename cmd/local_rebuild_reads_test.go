@@ -85,7 +85,7 @@ func TestTheDefaultWorkspaceIsTheCheckoutsProjectThenTheActiveOne(t *testing.T) 
 
 func TestWithNoWorkspaceAnywhereItIsRefusedBeforeAnyCall(t *testing.T) {
 	endpoint, got := fakeRouter(t, lookupLabBook)
-	_, stderr, err := runDoorVerb(t, "", "local", "parity", "--graphql-endpoint", endpoint)
+	_, stderr, err := runDoorVerbWith(t, noCheckout, "", "local", "parity", "--graphql-endpoint", endpoint)
 	if !errors.Is(err, errReported) || !strings.Contains(stderr, "no workspace named") || len(*got) != 0 {
 		t.Fatalf("%v: %s (%d sends)", err, stderr, len(*got))
 	}
