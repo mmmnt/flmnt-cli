@@ -34,6 +34,11 @@ func runCompose(cmd *cobra.Command, args []string) error {
 				return err
 			}
 		}
+		if id, err := identity.Load(); err == nil {
+			if err := harness.WriteLocalIdentity(volumes, id.Sub, id.CreatedAt); err != nil {
+				return err
+			}
+		}
 	}
 	argv, err := harness.ComposeArgs(dir, pc, args)
 	if err != nil {
