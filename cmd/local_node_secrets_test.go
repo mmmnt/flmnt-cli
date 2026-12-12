@@ -7,6 +7,7 @@ import (
 	"encoding/pem"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -14,7 +15,7 @@ import (
 // envStub is a docker that writes each FLMNT_SECRET_ variable it was given to a file of that name under
 // $FAKE_ENV_DUMP, for every call, and prints its arguments.
 const envStub = `#!/bin/sh
-for v in $(env | sed -n 's/^\(FLMNT_SECRET_[A-Z0-9_]*\)=.*/\1/p'); do printenv "$v" > "$FAKE_ENV_DUMP/$v"; done
+for v in $(env | sed -n -e 's/^\(FLMNT_SECRET_[A-Z0-9_]*\)=.*/\1/p' -e 's/^\(FLMNT_[UG]ID\)=.*/\1/p'); do printenv "$v" > "$FAKE_ENV_DUMP/$v"; done
 echo "$FLMNT_VOLUMES|$*"
 `
 
@@ -140,5 +141,31 @@ func TestEveryLocalCommandHandsComposeTheSameSecretsFromTheKeychain(t *testing.T
 		} else if got["FLMNT_SECRET_REDIS"] != first["FLMNT_SECRET_REDIS"] || got["FLMNT_SECRET_REDIS_TLS_KEY"] != first["FLMNT_SECRET_REDIS_TLS_KEY"] {
 			t.Fatalf("local %v handed other secrets than local up", args)
 		}
+	}
+}
+
+// The node user's ids reach compose, which flmnt's release needs for its own services and the secrets holder's volumes
+// (ADR-013 P3; SL-1 as amended, option B, flmnt decision 228bdd51); a value the environment declares is kept.
+func TestLocalUpHandsComposeTheNodeUsersOwnIdsUnlessDeclared(t *testing.T) {
+	cfg := `{"compose_files":["compose.yaml"],"volumes_path":"` + t.TempDir() + `"}`
+	t.Setenv("FLMNT_UID", "")
+	t.Setenv("FLMNT_GID", "")
+	dump := composeEnv(t)
+	if _, _, err := runLocalHarness(t, cfg, "up"); err != nil {
+		t.Fatal(err)
+	}
+	got := handed(t, dump)
+	if got["FLMNT_UID"] != strconv.Itoa(os.Getuid()) || got["FLMNT_GID"] != strconv.Itoa(os.Getgid()) {
+		t.Fatalf("compose was handed FLMNT_UID=%q FLMNT_GID=%q", got["FLMNT_UID"], got["FLMNT_GID"])
+	}
+	t.Setenv("FLMNT_UID", "4242")
+	t.Setenv("FLMNT_GID", "4343")
+	dump = composeEnv(t)
+	if _, _, err := runLocalHarness(t, cfg, "up"); err != nil {
+		t.Fatal(err)
+	}
+	got = handed(t, dump)
+	if got["FLMNT_UID"] != "4242" || got["FLMNT_GID"] != "4343" {
+		t.Fatalf("the declared ids were not kept: FLMNT_UID=%q FLMNT_GID=%q", got["FLMNT_UID"], got["FLMNT_GID"])
 	}
 }

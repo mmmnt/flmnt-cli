@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 
 	"github.com/mmmnt/flmnt-cli/v2/internal/harness"
@@ -64,6 +65,15 @@ func runCompose(cmd *cobra.Command, args []string) error {
 		secrets.Values["flmnt-host-credential"] = harness.HostCredentialHash(cred)
 	}
 	env := append(os.Environ(), "FLMNT_VOLUMES="+volumes, "FLMNT_VOLUMES_PATH="+volumes)
+	// flmnt's own services and the secrets holder run as the node user, numeric (ADR-013 P3, CP-13), and the holder's
+	// volumes belong to that user (SL-1 as amended, option B, flmnt decision 228bdd51): this person's own ids, unless
+	// the environment already declares them. Root is refused by N5, which allows no user 0.
+	if os.Getenv("FLMNT_UID") == "" {
+		env = append(env, "FLMNT_UID="+strconv.Itoa(os.Getuid()))
+	}
+	if os.Getenv("FLMNT_GID") == "" {
+		env = append(env, "FLMNT_GID="+strconv.Itoa(os.Getgid()))
+	}
 	// the node's secrets go to this compose process alone, from the keychain, on every call (ADR-013 SL-1)
 	env = append(env, secrets.Env()...)
 	if len(args) > 0 && args[0] == "up" {
