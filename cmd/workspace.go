@@ -6,6 +6,7 @@ import (
 
 	"github.com/mmmnt/flmnt-cli/v2/internal/apiclient"
 	"github.com/mmmnt/flmnt-cli/v2/internal/auth"
+	"github.com/mmmnt/flmnt-cli/v2/internal/httpx"
 	"github.com/spf13/cobra"
 )
 
@@ -75,6 +76,11 @@ func workspaceClient(cmd *cobra.Command) (*apiclient.Client, error) {
 
 var newWorkspaceClient = workspaceClient
 
+// workspacesOnThisMachine reports whether the workspace verbs go to this machine's node.
+func workspacesOnThisMachine(cmd *cobra.Command) bool {
+	return httpx.IsLoopback(resolveAuthServerURL(cmd))
+}
+
 func myWorkspaces(client *apiclient.Client) ([]workspace, error) {
 	var out struct {
 		Me struct {
@@ -105,6 +111,9 @@ var workspaceListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List workspaces you own or are a member of",
 	RunE: func(cmd *cobra.Command, args []string) error {
+		if workspacesOnThisMachine(cmd) {
+			return localWorkspaceList(cmd)
+		}
 		client, err := newWorkspaceClient(cmd)
 		if err != nil {
 			return err
@@ -134,6 +143,9 @@ var workspaceCreateCmd = &cobra.Command{
 	Short: "Create a workspace and make it active",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
+		if workspacesOnThisMachine(cmd) {
+			return localWorkspaceCreate(cmd, args[0])
+		}
 		client, err := newWorkspaceClient(cmd)
 		if err != nil {
 			return err
@@ -160,6 +172,9 @@ var workspaceUseCmd = &cobra.Command{
 	Short: "Set the active workspace",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
+		if workspacesOnThisMachine(cmd) {
+			return localWorkspaceUse(cmd, args[0])
+		}
 		client, err := newWorkspaceClient(cmd)
 		if err != nil {
 			return err
@@ -184,6 +199,9 @@ var workspaceRenameCmd = &cobra.Command{
 	Short: "Rename a workspace you own",
 	Args:  cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
+		if workspacesOnThisMachine(cmd) {
+			return localWorkspaceRename(cmd, args[0], args[1])
+		}
 		client, err := newWorkspaceClient(cmd)
 		if err != nil {
 			return err
@@ -217,6 +235,9 @@ var workspaceDeleteCmd = &cobra.Command{
 		yes, _ := cmd.Flags().GetBool("yes")
 		if !yes {
 			return fmt.Errorf("refusing to delete without --yes")
+		}
+		if workspacesOnThisMachine(cmd) {
+			return localWorkspaceDelete(cmd, args[0])
 		}
 		client, err := newWorkspaceClient(cmd)
 		if err != nil {
