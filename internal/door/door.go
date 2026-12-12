@@ -84,9 +84,11 @@ func DocumentNames() []string {
 
 func (c *Client) send(document string, variables map[string]any, out any) error {
 	if c.auth != nil {
-		if _, err := c.issueToken(); err != nil {
+		token, err := c.issueToken()
+		if err != nil {
 			return err
 		}
+		return apiclient.New(c.Endpoint, token).Query(document, variables, out)
 	}
 	return c.gql.Query(document, variables, out)
 }

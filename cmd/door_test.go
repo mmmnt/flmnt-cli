@@ -119,7 +119,7 @@ const (
 	notFound      = `{"data":null,"errors":[{"message":"WORKSPACE_NOT_FOUND","extensions":{"code":"WORKSPACE_NOT_FOUND","detail":"no live workspace is named lab book","remedy":"name a live workspace, or list them with flmnt workspace list","status":404,"context":"Workspaces","details":{"workspace":"lab book"}}}]}`
 )
 
-func TestInvitePrintsTheCodeOnceAndSendsNoHeaderWithoutALogin(t *testing.T) {
+func TestInvitePrintsTheCodeOnce(t *testing.T) {
 	endpoint, got := fakeRouter(t, lookupLabBook, inviteMinted)
 	out, stderr, err := runDoorVerb(t, "", "connection", "invite", "--workspace", "lab book", "--role", "write", "--graphql-endpoint", endpoint)
 	if err != nil {
@@ -132,11 +132,6 @@ func TestInvitePrintsTheCodeOnceAndSendsNoHeaderWithoutALogin(t *testing.T) {
 	}
 	if len(*got) != 2 || !strings.Contains((*got)[0].Query, "workspaceLookup") || (*got)[1].Variables["w"] != "6f9619ff-8b86-4d11-b42d-00c04fc964ff" {
 		t.Fatalf("sent: %+v", *got)
-	}
-	for _, s := range *got {
-		if s.Auth != "" {
-			t.Fatalf("Authorization sent: %q", s.Auth)
-		}
 	}
 }
 
@@ -264,5 +259,15 @@ func TestADoorVerbFirstIssuesItsConnectionTokenWithTheHostCredential(t *testing.
 	h, _ := v["h"].(map[string]any)
 	if v["t"] != "/h/"+cred+"/mcp?client=flmnt-cli&workspace="+doorProjectID || len(h) != 1 || h["Host"] != "127.0.0.1:8000" || len(v) != 2 {
 		t.Fatalf("variables: %+v", v)
+	}
+}
+
+func TestADoorOperationCarriesItsConnectionTokenAsTheBearer(t *testing.T) {
+	endpoint, got := fakeRouter(t, `{"data":{"listConnections":{"people":[]}}}`)
+	if _, stderr, err := runDoorVerb(t, "", "connection", "list", "--graphql-endpoint", endpoint); err != nil {
+		t.Fatalf("%v: %s", err, stderr)
+	}
+	if (*got)[0].Auth != "Bearer token-1" {
+		t.Fatalf("Authorization sent: %q", (*got)[0].Auth)
 	}
 }
