@@ -71,7 +71,7 @@ func withSchemaForTheBaselinesStores(t *testing.T) {
 	var kept []any
 	for _, name := range services["required"].([]any) {
 		switch name {
-		case "flmnt-core", "flmnt-engine", "flmnt-probe", "flmnt-mcp", "flmnt-router", "flmnt-router-guard":
+		case "flmnt-core", "flmnt-engine", "flmnt-probe", "flmnt-mcp", "flmnt-router", "flmnt-router-guard", "flmnt-secrets":
 		default:
 			kept = append(kept, name)
 		}

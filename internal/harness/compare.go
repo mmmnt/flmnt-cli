@@ -13,6 +13,12 @@ import (
 // and published ports, and the four of P3's hardening. mmmnt/flmnt's xtask::stack holds the same list.
 var heldFields = []string{"image", "networks", "secrets", "ports", "user", "read_only", "cap_drop", "security_opt"}
 
+// holder is the secrets holder, which a stack may not change in any field: it is handed every secret core and engine
+// read, so its command, its mounts and its health check are as much the baseline's as its image (FLMNT-ADR-013 SL-1 as
+// amended 2026-12-12, option B; founder "go b; make sure that service is locked down and permissive to only planned
+// consumers", flmnt decision 228bdd51). mmmnt/flmnt's xtask::stack::HOLDER is the same service.
+const holder = "flmnt-secrets"
+
 // BaselineRefusals are N5's reasons harness.schema.json cannot judge, found by comparing the stacked rendering with the
 // baseline's, both as `docker compose config --format json` gives them (FLMNT-HELD-43; flmnt decision 416fb566). It
 // mirrors mmmnt/flmnt's xtask::stack::compare; none means the comparison accepts the stack.
@@ -29,6 +35,12 @@ func BaselineRefusals(baseline, stacked []byte, volumes, checkout string) ([]str
 		service, ok := stack.Services[name]
 		if !ok {
 			reasons = append(reasons, fmt.Sprintf("the baseline service %s is absent from the stack", name))
+			continue
+		}
+		if name == holder {
+			if !reflect.DeepEqual(base.Services[name], service) {
+				reasons = append(reasons, fmt.Sprintf("%s: the secrets holder differs from the baseline's; it is held whole", name))
+			}
 			continue
 		}
 		for _, field := range heldFields {

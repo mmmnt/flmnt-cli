@@ -1,0 +1,645 @@
+{
+  "name": "flmnt-wt-sl1",
+  "networks": {
+    "flmnt-edge": {
+      "name": "flmnt-wt-sl1_flmnt-edge",
+      "ipam": {}
+    },
+    "flmnt-internal": {
+      "name": "flmnt-wt-sl1_flmnt-internal",
+      "ipam": {},
+      "internal": true
+    }
+  },
+  "secrets": {
+    "flmnt-eventstore": {
+      "name": "flmnt-wt-sl1_flmnt-eventstore",
+      "environment": "FLMNT_SECRET_EVENTSTORE"
+    },
+    "flmnt-eventstore-tls-key": {
+      "name": "flmnt-wt-sl1_flmnt-eventstore-tls-key",
+      "environment": "FLMNT_SECRET_EVENTSTORE_TLS_KEY"
+    },
+    "flmnt-host-credential": {
+      "name": "flmnt-wt-sl1_flmnt-host-credential",
+      "environment": "FLMNT_SECRET_HOST_CREDENTIAL"
+    },
+    "flmnt-local-identity": {
+      "name": "flmnt-wt-sl1_flmnt-local-identity",
+      "environment": "FLMNT_SECRET_LOCAL_IDENTITY"
+    },
+    "flmnt-neo4j": {
+      "name": "flmnt-wt-sl1_flmnt-neo4j",
+      "environment": "FLMNT_SECRET_NEO4J"
+    },
+    "flmnt-neo4j-tls-key": {
+      "name": "flmnt-wt-sl1_flmnt-neo4j-tls-key",
+      "environment": "FLMNT_SECRET_NEO4J_TLS_KEY"
+    },
+    "flmnt-redis": {
+      "name": "flmnt-wt-sl1_flmnt-redis",
+      "environment": "FLMNT_SECRET_REDIS"
+    },
+    "flmnt-redis-tls-key": {
+      "name": "flmnt-wt-sl1_flmnt-redis-tls-key",
+      "environment": "FLMNT_SECRET_REDIS_TLS_KEY"
+    }
+  },
+  "services": {
+    "flmnt-core": {
+      "cap_drop": [
+        "ALL"
+      ],
+      "command": null,
+      "entrypoint": null,
+      "environment": {
+        "FLMNT_CACHE_CA": "/run/flmnt-ca.crt",
+        "FLMNT_CACHE_PASSWORD_FILE": "/run/secrets/flmnt-redis",
+        "FLMNT_CACHE_URL": "rediss://flmnt-redis:6379",
+        "FLMNT_CACHE_USER": "default",
+        "FLMNT_CORE_LISTEN": "0.0.0.0:4001",
+        "FLMNT_GRAPH_CA": "/run/flmnt-ca.crt",
+        "FLMNT_GRAPH_PASSWORD_FILE": "/run/secrets/flmnt-neo4j",
+        "FLMNT_GRAPH_URL": "bolt+s://flmnt-neo4j:7687",
+        "FLMNT_GRAPH_USER": "neo4j",
+        "FLMNT_HOST_CREDENTIAL_HASH_FILE": "/run/secrets/flmnt-host-credential",
+        "FLMNT_LOCAL_IDENTITY_FILE": "/run/secrets/flmnt-local-identity",
+        "FLMNT_LOG_PASSWORD_FILE": "/run/secrets/flmnt-eventstore",
+        "FLMNT_LOG_URL": "kurrentdb://flmnt-eventstore:2113?tlsCAFile=/run/flmnt-ca.crt",
+        "FLMNT_LOG_USER": "admin"
+      },
+      "image": "ghcr.io/mmmnt/flmnt-core@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "networks": {
+        "flmnt-internal": null
+      },
+      "read_only": true,
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "tmpfs": [
+        "/tmp"
+      ],
+      "user": "1000:1000",
+      "volumes": [
+        {
+          "type": "bind",
+          "source": "/VOLUMES/certs/ca.crt",
+          "target": "/run/flmnt-ca.crt",
+          "read_only": true,
+          "bind": {}
+        },
+        {
+          "type": "volume",
+          "source": "flmnt-secrets-core",
+          "target": "/run/secrets",
+          "read_only": true,
+          "volume": {}
+        }
+      ],
+      "depends_on": {
+        "flmnt-eventstore": {
+          "condition": "service_healthy",
+          "required": true
+        },
+        "flmnt-neo4j": {
+          "condition": "service_healthy",
+          "required": true
+        },
+        "flmnt-redis": {
+          "condition": "service_healthy",
+          "required": true
+        },
+        "flmnt-secrets": {
+          "condition": "service_healthy",
+          "required": true
+        }
+      },
+      "expose": [
+        "4001"
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "/usr/local/bin/flmnt-core",
+          "health"
+        ],
+        "timeout": "5s",
+        "interval": "5s",
+        "retries": 24
+      }
+    },
+    "flmnt-engine": {
+      "cap_drop": [
+        "ALL"
+      ],
+      "command": null,
+      "entrypoint": null,
+      "environment": {
+        "FLMNT_CACHE_CA": "/run/flmnt-ca.crt",
+        "FLMNT_CACHE_PASSWORD_FILE": "/run/secrets/flmnt-redis",
+        "FLMNT_CACHE_URL": "rediss://flmnt-redis:6379",
+        "FLMNT_CACHE_USER": "default",
+        "FLMNT_CORE_KEYS_URL": "http://flmnt-core:4001/.well-known/jwks.json",
+        "FLMNT_ENCODER_DIR": "/opt/flmnt/encoder",
+        "FLMNT_ENGINE_LISTEN": "0.0.0.0:4002",
+        "FLMNT_GRAPH_CA": "/run/flmnt-ca.crt",
+        "FLMNT_GRAPH_PASSWORD_FILE": "/run/secrets/flmnt-neo4j",
+        "FLMNT_GRAPH_URL": "bolt+s://flmnt-neo4j:7687",
+        "FLMNT_GRAPH_USER": "neo4j",
+        "FLMNT_LOG_PASSWORD_FILE": "/run/secrets/flmnt-eventstore",
+        "FLMNT_LOG_URL": "kurrentdb://flmnt-eventstore:2113?tlsCAFile=/run/flmnt-ca.crt",
+        "FLMNT_LOG_USER": "admin"
+      },
+      "image": "ghcr.io/mmmnt/flmnt-engine@sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "networks": {
+        "flmnt-internal": null
+      },
+      "read_only": true,
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "tmpfs": [
+        "/tmp"
+      ],
+      "user": "1000:1000",
+      "volumes": [
+        {
+          "type": "bind",
+          "source": "/VOLUMES/certs/ca.crt",
+          "target": "/run/flmnt-ca.crt",
+          "read_only": true,
+          "bind": {}
+        },
+        {
+          "type": "volume",
+          "source": "flmnt-secrets-engine",
+          "target": "/run/secrets",
+          "read_only": true,
+          "volume": {}
+        }
+      ],
+      "depends_on": {
+        "flmnt-eventstore": {
+          "condition": "service_healthy",
+          "required": true
+        },
+        "flmnt-neo4j": {
+          "condition": "service_healthy",
+          "required": true
+        },
+        "flmnt-redis": {
+          "condition": "service_healthy",
+          "required": true
+        },
+        "flmnt-secrets": {
+          "condition": "service_healthy",
+          "required": true
+        }
+      },
+      "expose": [
+        "4002"
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "/usr/local/bin/flmnt-engine",
+          "health"
+        ],
+        "timeout": "5s",
+        "interval": "5s",
+        "retries": 24
+      }
+    },
+    "flmnt-eventstore": {
+      "command": null,
+      "entrypoint": [
+        "sh",
+        "-c",
+        "install -d -m 0700 -o 1001 -g 1001 /tmp/certs /tmp/certs/ca\ninstall -m 0400 -o 1001 -g 1001 /run/flmnt-certs/node.crt /tmp/certs/\ninstall -m 0400 -o 1001 -g 1001 /run/secrets/flmnt-eventstore-tls-key /tmp/certs/node.key\ninstall -m 0444 -o 1001 -g 1001 /run/flmnt-ca.crt /tmp/certs/ca/ca.crt\nsetpriv --reuid=1001 --regid=1001 --init-groups /opt/kurrentdb/kurrentd \\\n  --certificate-file /tmp/certs/node.crt --certificate-private-key-file /tmp/certs/node.key \\\n  --trusted-root-certificates-path /tmp/certs/ca \u0026\npid=$$!\ntrap 'kill $$pid; wait $$pid' TERM INT\nuntil curl -fs --cacert /tmp/certs/ca/ca.crt https://localhost:2113/health/live \u003e/dev/null 2\u003e\u00261; do sleep 0.2; done\npw=$$(cat /run/secrets/flmnt-eventstore)\ncode=$$(printf 'user = \"admin:%s\"\\n' \"$$pw\" | curl -s --cacert /tmp/certs/ca/ca.crt -K - -o /dev/null -w '%{http_code}' https://localhost:2113/stats)\nif [ \"$$code\" != 200 ]; then\n  printf 'user = \"admin:changeit\"\\nheader = \"Content-Type: application/json\"\\ndata = \"{\\\\\"newPassword\\\\\":\\\\\"%s\\\\\"}\"\\n' \"$$pw\" \\\n    | curl -fs --cacert /tmp/certs/ca/ca.crt -K - -o /dev/null https://localhost:2113/users/admin/command/reset-password\nfi\nwait $$pid\n"
+      ],
+      "environment": {
+        "HOME": "/tmp"
+      },
+      "image": "kurrentplatform/kurrentdb@sha256:3be282a8ecab408c73a656acb634e85edfb72e5b0355781aaee94192f168666d",
+      "networks": {
+        "flmnt-internal": null
+      },
+      "secrets": [
+        {
+          "source": "flmnt-eventstore",
+          "target": "/run/secrets/flmnt-eventstore"
+        },
+        {
+          "source": "flmnt-eventstore-tls-key",
+          "target": "/run/secrets/flmnt-eventstore-tls-key"
+        }
+      ],
+      "user": "0:0",
+      "volumes": [
+        {
+          "type": "bind",
+          "source": "/VOLUMES/eventstore/data",
+          "target": "/var/lib/kurrentdb",
+          "bind": {}
+        },
+        {
+          "type": "bind",
+          "source": "/VOLUMES/eventstore/logs",
+          "target": "/var/log/kurrentdb",
+          "bind": {}
+        },
+        {
+          "type": "bind",
+          "source": "/VOLUMES/certs/flmnt-eventstore",
+          "target": "/run/flmnt-certs",
+          "read_only": true,
+          "bind": {}
+        },
+        {
+          "type": "bind",
+          "source": "/VOLUMES/certs/ca.crt",
+          "target": "/run/flmnt-ca.crt",
+          "read_only": true,
+          "bind": {}
+        }
+      ],
+      "expose": [
+        "2113"
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD-SHELL",
+          "printf 'user = \"admin:%s\"\\n' \"$$(cat /run/secrets/flmnt-eventstore)\" | curl -fs --cacert /tmp/certs/ca/ca.crt -K - -o /dev/null https://localhost:2113/stats"
+        ],
+        "timeout": "5s",
+        "interval": "5s",
+        "retries": 24
+      }
+    },
+    "flmnt-mcp": {
+      "cap_drop": [
+        "ALL"
+      ],
+      "command": null,
+      "entrypoint": null,
+      "environment": {
+        "FLMNT_MCP_LISTEN": "0.0.0.0:8000",
+        "FLMNT_MCP_ROUTER_URL": "http://flmnt-router:4000/graphql"
+      },
+      "image": "ghcr.io/mmmnt/flmnt-mcp@sha256:2222222222222222222222222222222222222222222222222222222222222222",
+      "networks": {
+        "flmnt-edge": null,
+        "flmnt-internal": null
+      },
+      "read_only": true,
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "tmpfs": [
+        "/tmp"
+      ],
+      "user": "65532:65532",
+      "depends_on": {
+        "flmnt-router-guard": {
+          "condition": "service_healthy",
+          "required": true
+        }
+      },
+      "expose": [
+        "8000"
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "/usr/local/bin/flmnt-mcp",
+          "health"
+        ],
+        "timeout": "5s",
+        "interval": "5s",
+        "retries": 24
+      },
+      "ports": [
+        {
+          "mode": "ingress",
+          "host_ip": "127.0.0.1",
+          "target": 8000,
+          "published": "8000",
+          "protocol": "tcp"
+        }
+      ]
+    },
+    "flmnt-neo4j": {
+      "command": null,
+      "entrypoint": [
+        "sh",
+        "-c",
+        "install -m 0400 -o neo4j -g neo4j /run/secrets/flmnt-neo4j /run/cred/auth\ninstall -d -m 0700 -o neo4j -g neo4j /run/cred/bolt /run/cred/bolt/trusted\ninstall -m 0400 -o neo4j -g neo4j /run/flmnt-certs/node.crt /run/cred/bolt/\ninstall -m 0400 -o neo4j -g neo4j /run/secrets/flmnt-neo4j-tls-key /run/cred/bolt/node.key\ninstall -m 0444 -o neo4j -g neo4j /run/flmnt-ca.crt /run/cred/bolt/trusted/ca.crt\n[ -f /var/lib/neo4j/conf/neo4j.conf.image ] || cp -p /var/lib/neo4j/conf/neo4j.conf /var/lib/neo4j/conf/neo4j.conf.image\n{ cat /var/lib/neo4j/conf/neo4j.conf.image; printf '%s\\n' \\\n  server.bolt.tls_level=REQUIRED \\\n  dbms.ssl.policy.bolt.enabled=true \\\n  dbms.ssl.policy.bolt.base_directory=/run/cred/bolt \\\n  dbms.ssl.policy.bolt.private_key=node.key \\\n  dbms.ssl.policy.bolt.public_certificate=node.crt \\\n  dbms.ssl.policy.bolt.client_auth=NONE; } \u003e /var/lib/neo4j/conf/neo4j.conf\nNEO4J_AUTH_FILE=/run/cred/auth exec tini -g -- /startup/docker-entrypoint.sh neo4j\n"
+      ],
+      "environment": {
+        "NEO4J_server_http_enabled": "false"
+      },
+      "image": "neo4j@sha256:577eb43120e8688e62e753e962c47d30044ecaa95147ee5386c29f226b878008",
+      "networks": {
+        "flmnt-internal": null
+      },
+      "secrets": [
+        {
+          "source": "flmnt-neo4j",
+          "target": "/run/secrets/flmnt-neo4j"
+        },
+        {
+          "source": "flmnt-neo4j-tls-key",
+          "target": "/run/secrets/flmnt-neo4j-tls-key"
+        }
+      ],
+      "tmpfs": [
+        "/run/cred"
+      ],
+      "volumes": [
+        {
+          "type": "bind",
+          "source": "/VOLUMES/neo4j/data",
+          "target": "/data",
+          "bind": {}
+        },
+        {
+          "type": "bind",
+          "source": "/VOLUMES/neo4j/logs",
+          "target": "/logs",
+          "bind": {}
+        },
+        {
+          "type": "bind",
+          "source": "/VOLUMES/certs/flmnt-neo4j",
+          "target": "/run/flmnt-certs",
+          "read_only": true,
+          "bind": {}
+        },
+        {
+          "type": "bind",
+          "source": "/VOLUMES/certs/ca.crt",
+          "target": "/run/flmnt-ca.crt",
+          "read_only": true,
+          "bind": {}
+        }
+      ],
+      "expose": [
+        "7687"
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD-SHELL",
+          "NEO4J_USERNAME=neo4j NEO4J_PASSWORD=\"$$(cut -d/ -f2- /run/secrets/flmnt-neo4j)\" cypher-shell -a bolt+ssc://localhost:7687 'RETURN 1' \u003e/dev/null"
+        ],
+        "timeout": "10s",
+        "interval": "5s",
+        "retries": 24
+      }
+    },
+    "flmnt-redis": {
+      "command": null,
+      "entrypoint": [
+        "sh",
+        "-c",
+        "umask 077\ninstall -d -m 0700 -o redis -g redis /tmp/tls\ninstall -m 0400 -o redis -g redis /run/flmnt-certs/node.crt /run/flmnt-ca.crt /tmp/tls/\ninstall -m 0400 -o redis -g redis /run/secrets/flmnt-redis-tls-key /tmp/tls/node.key\n{\n  printf 'requirepass %s\\n' \"$$(cat /run/secrets/flmnt-redis)\"\n  printf '%s\\n' 'port 0' 'tls-port 6379' 'tls-cert-file /tmp/tls/node.crt' 'tls-key-file /tmp/tls/node.key' \\\n    'tls-ca-cert-file /tmp/tls/flmnt-ca.crt' 'tls-auth-clients no'\n} \u003e /tmp/redis.conf\ninstall -m 0400 -o redis -g redis /tmp/redis.conf /tmp/redis.run.conf\nexec setpriv --reuid=redis --regid=redis --init-groups redis-server /tmp/redis.run.conf --appendonly yes --dir /data\n"
+      ],
+      "image": "redis@sha256:2e3eb11462c4e3759e6972678dd051d150ff54b1e60714b3c33b701260172a90",
+      "networks": {
+        "flmnt-internal": null
+      },
+      "secrets": [
+        {
+          "source": "flmnt-redis",
+          "target": "/run/secrets/flmnt-redis"
+        },
+        {
+          "source": "flmnt-redis-tls-key",
+          "target": "/run/secrets/flmnt-redis-tls-key"
+        }
+      ],
+      "volumes": [
+        {
+          "type": "bind",
+          "source": "/VOLUMES/redis",
+          "target": "/data",
+          "bind": {}
+        },
+        {
+          "type": "bind",
+          "source": "/VOLUMES/certs/flmnt-redis",
+          "target": "/run/flmnt-certs",
+          "read_only": true,
+          "bind": {}
+        },
+        {
+          "type": "bind",
+          "source": "/VOLUMES/certs/ca.crt",
+          "target": "/run/flmnt-ca.crt",
+          "read_only": true,
+          "bind": {}
+        }
+      ],
+      "expose": [
+        "6379"
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD-SHELL",
+          "REDISCLI_AUTH=\"$$(cat /run/secrets/flmnt-redis)\" redis-cli --tls --cacert /run/flmnt-ca.crt -h localhost ping | grep -q PONG"
+        ],
+        "timeout": "5s",
+        "interval": "5s",
+        "retries": 24
+      }
+    },
+    "flmnt-router": {
+      "command": [
+        "/router",
+        "-config",
+        "/etc/flmnt/router.yaml"
+      ],
+      "entrypoint": null,
+      "image": "ghcr.io/wundergraph/cosmo/router@sha256:67706b7d61d1f1bd1d13fc9ad5a61897b8cea081f0de04cd42b184d3983cd9b6",
+      "networks": {
+        "flmnt-edge": null,
+        "flmnt-internal": null
+      },
+      "volumes": [
+        {
+          "type": "bind",
+          "source": "/VOLUMES/router/router.json",
+          "target": "/etc/flmnt/router.json",
+          "read_only": true,
+          "bind": {}
+        },
+        {
+          "type": "bind",
+          "source": "/VOLUMES/router/router.yaml",
+          "target": "/etc/flmnt/router.yaml",
+          "read_only": true,
+          "bind": {}
+        }
+      ],
+      "depends_on": {
+        "flmnt-core": {
+          "condition": "service_healthy",
+          "required": true
+        },
+        "flmnt-engine": {
+          "condition": "service_healthy",
+          "required": true
+        }
+      },
+      "expose": [
+        "4000"
+      ],
+      "ports": [
+        {
+          "mode": "ingress",
+          "host_ip": "127.0.0.1",
+          "target": 4000,
+          "published": "4000",
+          "protocol": "tcp"
+        }
+      ]
+    },
+    "flmnt-router-guard": {
+      "cap_drop": [
+        "ALL"
+      ],
+      "command": null,
+      "entrypoint": null,
+      "environment": {
+        "FLMNT_GUARD_LISTEN": "0.0.0.0:4000",
+        "FLMNT_GUARD_ROUTER_URL": "http://127.0.0.1:4010/graphql"
+      },
+      "image": "ghcr.io/mmmnt/flmnt-router-guard@sha256:3333333333333333333333333333333333333333333333333333333333333333",
+      "network_mode": "service:flmnt-router",
+      "read_only": true,
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "tmpfs": [
+        "/tmp"
+      ],
+      "user": "65532:65532",
+      "depends_on": {
+        "flmnt-router": {
+          "condition": "service_started",
+          "required": true
+        }
+      },
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "/usr/local/bin/flmnt-router-guard",
+          "health"
+        ],
+        "timeout": "5s",
+        "interval": "5s",
+        "retries": 24
+      }
+    },
+    "flmnt-secrets": {
+      "cap_drop": [
+        "ALL"
+      ],
+      "command": null,
+      "entrypoint": [
+        "sh",
+        "-c",
+        "set -e\numask 077\ncd /run/secrets\n# core's: the three stores' credentials, the node's local identity and the host credential's hash\ninstall -m 0400 flmnt-eventstore flmnt-neo4j flmnt-redis flmnt-local-identity flmnt-host-credential \\\n  /run/flmnt-secrets/core/\n# engine's: the three stores' credentials alone\ninstall -m 0400 flmnt-eventstore flmnt-neo4j flmnt-redis /run/flmnt-secrets/engine/\nexec sleep infinity\n"
+      ],
+      "image": "redis@sha256:2e3eb11462c4e3759e6972678dd051d150ff54b1e60714b3c33b701260172a90",
+      "network_mode": "none",
+      "secrets": [
+        {
+          "source": "flmnt-eventstore",
+          "target": "/run/secrets/flmnt-eventstore",
+          "uid": "1000",
+          "gid": "1000",
+          "mode": "0400"
+        },
+        {
+          "source": "flmnt-neo4j",
+          "target": "/run/secrets/flmnt-neo4j",
+          "uid": "1000",
+          "gid": "1000",
+          "mode": "0400"
+        },
+        {
+          "source": "flmnt-redis",
+          "target": "/run/secrets/flmnt-redis",
+          "uid": "1000",
+          "gid": "1000",
+          "mode": "0400"
+        },
+        {
+          "source": "flmnt-local-identity",
+          "target": "/run/secrets/flmnt-local-identity",
+          "uid": "1000",
+          "gid": "1000",
+          "mode": "0400"
+        },
+        {
+          "source": "flmnt-host-credential",
+          "target": "/run/secrets/flmnt-host-credential",
+          "uid": "1000",
+          "gid": "1000",
+          "mode": "0400"
+        }
+      ],
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "tmpfs": [
+        "/tmp:ro",
+        "/var/tmp:ro",
+        "/run/lock:ro",
+        "/data:ro"
+      ],
+      "user": "1000:1000",
+      "volumes": [
+        {
+          "type": "volume",
+          "source": "flmnt-secrets-core",
+          "target": "/run/flmnt-secrets/core",
+          "volume": {}
+        },
+        {
+          "type": "volume",
+          "source": "flmnt-secrets-engine",
+          "target": "/run/flmnt-secrets/engine",
+          "volume": {}
+        }
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD-SHELL",
+          "cd /run/flmnt-secrets \u0026\u0026 test -s core/flmnt-eventstore \u0026\u0026 test -s core/flmnt-neo4j \u0026\u0026 test -s core/flmnt-redis \u0026\u0026 test -s core/flmnt-local-identity \u0026\u0026 test -s core/flmnt-host-credential \u0026\u0026 test -s engine/flmnt-eventstore \u0026\u0026 test -s engine/flmnt-neo4j \u0026\u0026 test -s engine/flmnt-redis"
+        ],
+        "timeout": "5s",
+        "interval": "1s",
+        "retries": 30
+      }
+    }
+  },
+  "volumes": {
+    "flmnt-secrets-core": {
+      "name": "flmnt-wt-sl1_flmnt-secrets-core",
+      "driver_opts": {
+        "device": "tmpfs",
+        "o": "size=1m,mode=0700,uid=1000,gid=1000",
+        "type": "tmpfs"
+      }
+    },
+    "flmnt-secrets-engine": {
+      "name": "flmnt-wt-sl1_flmnt-secrets-engine",
+      "driver_opts": {
+        "device": "tmpfs",
+        "o": "size=1m,mode=0700,uid=1000,gid=1000",
+        "type": "tmpfs"
+      }
+    }
+  }
+}
