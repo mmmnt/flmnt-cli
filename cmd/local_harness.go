@@ -71,6 +71,8 @@ var localUpCmd = &cobra.Command{
 		".flmnt.json, default ~/.flmnt/volumes).\n\n" +
 		"A cached baseline (~/.flmnt/harness/compose.yaml) and the evidence bundle beside it are checked against\n" +
 		"flmnt's release key every time, before anything runs; a file the key did not sign is refused. The\n" +
+		"merged stack is rendered with docker compose config and refused, with every reason, when flmnt's\n" +
+		"harness.schema.json refuses it or it changes what the baseline holds (FLMNT-ADR-013 N5). The\n" +
 		"node's local identity (its sub) and the host credential's hash are written to its secrets first.",
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, _ []string) error { return runCompose(cmd, []string{"up", "-d"}) },
