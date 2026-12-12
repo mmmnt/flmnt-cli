@@ -30,6 +30,11 @@ func runCompose(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	if len(args) > 0 && args[0] == "up" {
+		if err := fetchPinnedBaseline(); err != nil {
+			return err
+		}
+	}
 	if err := harness.VerifyBaseline(); err != nil {
 		return err
 	}
@@ -172,4 +177,16 @@ func renderCompose(dir string, env []string, argv ...string) ([]byte, error) {
 		return nil, fmt.Errorf("docker compose could not render the stack: %v: %s", err, strings.TrimSpace(stderr.String()))
 	}
 	return out, nil
+}
+
+// fetchPinnedBaseline fetches the baseline from the release this build names when none is cached (ADR-013 SL-2).
+func fetchPinnedBaseline() error {
+	baseline, err := harness.Baseline()
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(baseline); err == nil || harness.PinnedRelease == "" {
+		return nil
+	}
+	return harness.FetchBaseline(harness.PinnedRelease)
 }

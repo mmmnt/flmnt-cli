@@ -1,0 +1,110 @@
+package harness
+
+import (
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+// The baseline reaches ~/.flmnt/harness from the flmnt release this CLI build names (FLMNT-ADR-013 N4 as completed by
+// SL-2, 2026-12-12; founder "agreed on all", flmnt decision ec637f96): a CLI build and the node it starts are tested
+// together. A fetch is always the person's `local up` (nothing cached) or `local update`.
+
+// PinnedRelease is the flmnt release tag this build is tested with. Empty while flmnt has cut no release: `local up`
+// then fetches nothing, and a checkout runs its own compose files.
+var PinnedRelease = ""
+
+// ReleaseBase is where a release's files are fetched from: <ReleaseBase>/<tag>/<asset>.
+var ReleaseBase = "https://github.com/mmmnt/flmnt/releases/download"
+
+// LatestReleaseURL answers flmnt's latest release as {"tag_name": ...}.
+var LatestReleaseURL = "https://api.github.com/repos/mmmnt/flmnt/releases/latest"
+
+// baselineAssets are the files a baseline is: the compose file and the evidence bundle, each with its signature.
+var baselineAssets = []string{"compose.yaml", "compose.yaml.sig", "evidence.tar.gz", "evidence.tar.gz.sig"}
+
+// releaseFile names the tag the cached baseline came from, beside it.
+const releaseFile = "release"
+
+var httpClient = &http.Client{Timeout: 60 * time.Second}
+
+// HarnessDir is ~/.flmnt/harness, where the baseline is cached.
+func HarnessDir() (string, error) {
+	baseline, err := Baseline()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Dir(baseline), nil
+}
+
+// CachedRelease is the tag of the cached baseline, or "" when none is cached or it predates the record.
+func CachedRelease() string {
+	dir, err := HarnessDir()
+	if err != nil {
+		return ""
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, releaseFile))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(raw))
+}
+
+// FetchBaseline fetches release tag's baseline into a fresh directory beside the cache, verifies the compose file and
+// the evidence bundle against flmnt's release key, and only then makes it the cache. Nothing is cached when any file
+// cannot be fetched or does not verify.
+func FetchBaseline(tag string) error {
+	dir, err := HarnessDir()
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(dir), 0o700); err != nil {
+		return err
+	}
+	staging, err := os.MkdirTemp(filepath.Dir(dir), "harness-"+tag+"-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(staging)
+	for _, asset := range baselineAssets {
+		if err := fetch(ReleaseBase+"/"+tag+"/"+asset, filepath.Join(staging, asset)); err != nil {
+			return fmt.Errorf("fetching flmnt release %s's %s: %w; nothing was cached", tag, asset, err)
+		}
+	}
+	for _, signed := range []string{"compose.yaml", "evidence.tar.gz"} {
+		if err := VerifyFile(filepath.Join(staging, signed)); err != nil {
+			return fmt.Errorf("flmnt release %s: %w; nothing was cached", tag, err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(staging, releaseFile), []byte(tag+"\n"), 0o600); err != nil {
+		return err
+	}
+	if err := os.RemoveAll(dir); err != nil {
+		return err
+	}
+	return os.Rename(staging, dir)
+}
+
+func fetch(url, path string) error {
+	resp, err := httpClient.Get(url)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("%s answered HTTP %d", url, resp.StatusCode)
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(f, io.LimitReader(resp.Body, 256<<20)); err != nil {
+		f.Close()
+		return err
+	}
+	return f.Close()
+}

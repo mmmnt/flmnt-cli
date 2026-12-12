@@ -1,0 +1,78 @@
+package cmd
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/mmmnt/flmnt-cli/v2/internal/harness"
+)
+
+// releaseServer stands in for flmnt's releases: GET /download/<tag>/<asset> serves that release's files, and GET
+// /latest answers {"tag_name": latest}. Every file is signed by a throwaway key the test trusts in place of flmnt's;
+// no real release is ever fetched or made.
+type releaseServer struct {
+	files  map[string][]byte // "<tag>/<asset>"
+	latest string
+}
+
+func (r *releaseServer) publish(t *testing.T, s signer, tag, compose string) {
+	t.Helper()
+	for name, body := range map[string][]byte{"compose.yaml": []byte(compose), "evidence.tar.gz": []byte("evidence " + tag)} {
+		r.files[tag+"/"+name] = body
+		r.files[tag+"/"+name+".sig"] = s.sign(t, body)
+	}
+}
+
+func serveReleases(t *testing.T) *releaseServer {
+	t.Helper()
+	r := &releaseServer{files: map[string][]byte{}}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.URL.Path == "/latest" {
+			_ = json.NewEncoder(w).Encode(map[string]string{"tag_name": r.latest})
+			return
+		}
+		body, ok := r.files[strings.TrimPrefix(req.URL.Path, "/download/")]
+		if !ok {
+			http.NotFound(w, req)
+			return
+		}
+		_, _ = w.Write(body)
+	}))
+	t.Cleanup(srv.Close)
+	base, latest := harness.ReleaseBase, harness.LatestReleaseURL
+	harness.ReleaseBase, harness.LatestReleaseURL = srv.URL+"/download", srv.URL+"/latest"
+	t.Cleanup(func() { harness.ReleaseBase, harness.LatestReleaseURL = base, latest })
+	return r
+}
+
+func pinRelease(t *testing.T, tag string) {
+	t.Helper()
+	orig := harness.PinnedRelease
+	harness.PinnedRelease = tag
+	t.Cleanup(func() { harness.PinnedRelease = orig })
+}
+
+func TestLocalUpWithNothingCachedFetchesThePinnedReleaseVerifiesItCachesItAndRuns(t *testing.T) {
+	release := newSigner(t)
+	trust(t, release)
+	releases := serveReleases(t)
+	releases.publish(t, release, "v0.9.0-test", "services: {}\n")
+	pinRelease(t, "v0.9.0-test")
+	composeRenders(t, "baseline")
+	out, home, err := runLocalHarness(t, "", "up")
+	baseline := filepath.Join(home, ".flmnt", "harness", "compose.yaml")
+	if err != nil || !strings.HasSuffix(out, "compose -f "+baseline+" up -d\n") {
+		t.Fatalf("local up with nothing cached: %q (%v)", out, err)
+	}
+	for _, name := range []string{"compose.yaml", "compose.yaml.sig", "evidence.tar.gz", "evidence.tar.gz.sig"} {
+		got, err := os.ReadFile(filepath.Join(home, ".flmnt", "harness", name))
+		if err != nil || string(got) != string(releases.files["v0.9.0-test/"+name]) {
+			t.Fatalf("%s was not cached as the release serves it: %q (%v)", name, got, err)
+		}
+	}
+}
