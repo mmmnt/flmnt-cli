@@ -31,12 +31,16 @@ type doorSent struct {
 // scripts bodies for.
 var tokenSends = map[string]*[]doorSent{}
 
+// tokenRefusals holds, per fake router, the answer it gives every issueConnectionToken in place of a token.
+var tokenRefusals = map[string]string{}
+
 // fakeRouter answers each request with the next body (the last one repeats) and records what it got.
 func fakeRouter(t *testing.T, bodies ...string) (string, *[]doorSent) {
 	t.Helper()
 	var mu sync.Mutex
 	var got []doorSent
 	var tokens []doorSent
+	var self string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var s doorSent
 		_ = json.NewDecoder(r.Body).Decode(&s)
@@ -46,6 +50,10 @@ func fakeRouter(t *testing.T, bodies ...string) (string, *[]doorSent) {
 			tokens = append(tokens, s)
 			n := len(tokens)
 			mu.Unlock()
+			if refusal, ok := tokenRefusals[self]; ok {
+				_, _ = io.WriteString(w, refusal)
+				return
+			}
 			_, _ = io.WriteString(w, fmt.Sprintf(`{"data":{"issueConnectionToken":{"token":"token-%d"}}}`, n))
 			return
 		}
@@ -54,6 +62,7 @@ func fakeRouter(t *testing.T, bodies ...string) (string, *[]doorSent) {
 		mu.Unlock()
 		_, _ = io.WriteString(w, body)
 	}))
+	self = srv.URL + "/graphql"
 	tokenSends[srv.URL+"/graphql"] = &tokens
 	t.Cleanup(srv.Close)
 	return srv.URL + "/graphql", &got
@@ -326,5 +335,14 @@ func TestWithNoHostCredentialADoorVerbIsRefusedNamingLocalLogin(t *testing.T) {
 	_, stderr, err := runDoorVerbWith(t, func(string) { stubIdentityRing(t) }, "", "connection", "list", "--graphql-endpoint", endpoint)
 	if !errors.Is(err, errReported) || !strings.Contains(stderr, "run `flmnt login --local`") || len(*got) != 0 || len(*tokenSends[endpoint]) != 0 {
 		t.Fatalf("%v: %s (%d sends)", err, stderr, len(*got))
+	}
+}
+
+func TestARefusedConnectionTokenPassesThroughAndNoOperationIsSent(t *testing.T) {
+	endpoint, got := fakeRouter(t, `{"data":{"listConnections":{"people":[]}}}`)
+	tokenRefusals[endpoint] = `{"data":null,"errors":[{"message":"CONNECTION_REQUIRED","extensions":{"code":"CONNECTION_REQUIRED","detail":"no connection is known by this credential","remedy":"run flmnt login --local","status":401,"context":"Provenance","details":{}}}]}`
+	_, stderr, err := runDoorVerb(t, "", "connection", "list", "--graphql-endpoint", endpoint)
+	if !errors.Is(err, errReported) || stderr != "CONNECTION_REQUIRED: no connection is known by this credential\nremedy: run flmnt login --local\n" || len(*got) != 0 {
+		t.Fatalf("%v: %q (%d sends)", err, stderr, len(*got))
 	}
 }
