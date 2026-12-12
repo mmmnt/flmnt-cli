@@ -85,11 +85,16 @@ var localUpCmd = &cobra.Command{
 	Long: "Starts the local node: flmnt's baseline harness with the checkout's compose_files (.flmnt.json)\n" +
 		"stacked on it in order, every store's data kept under the node's volumes path (volumes_path in\n" +
 		".flmnt.json, default ~/.flmnt/volumes).\n\n" +
-		"A cached baseline (~/.flmnt/harness/compose.yaml) and the evidence bundle beside it are checked against\n" +
-		"flmnt's release key every time, before anything runs; a file the key did not sign is refused. The\n" +
-		"merged stack is rendered with docker compose config and refused, with every reason, when flmnt's\n" +
-		"harness.schema.json refuses it or it changes what the baseline holds (FLMNT-ADR-013 N5). The\n" +
-		"node's local identity (its sub) and the host credential's hash are written to its secrets first.",
+		"With no baseline cached, it is fetched from the flmnt release this CLI build names (compose.yaml and the\n" +
+		"evidence bundle, with their signatures) and cached only once both verify; `flmnt local update` moves to a\n" +
+		"newer release. A cached baseline (~/.flmnt/harness/compose.yaml) and the evidence bundle beside it are\n" +
+		"checked against flmnt's release key every time, before anything runs; a file the key did not sign is\n" +
+		"refused. The merged stack is rendered with docker compose config and refused, with every reason, when\n" +
+		"flmnt's harness.schema.json refuses it or it changes what the baseline holds (FLMNT-ADR-013 N5).\n\n" +
+		"The node's secrets (each store's password, the harness CA and each store's TLS key) are minted once into\n" +
+		"the OS keychain. Every local command hands them, with the node's local identity and the host credential's\n" +
+		"hash, to the docker compose process alone, as FLMNT_SECRET_ variables; none is written to a file. Only\n" +
+		"the public certificates are written, under certs/ in the volumes path.",
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, _ []string) error { return runCompose(cmd, []string{"up", "-d"}) },
 }
