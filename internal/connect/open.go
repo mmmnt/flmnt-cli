@@ -51,7 +51,7 @@ func Open(origin string, opening Opening) (Opened, error) {
 	if resp.StatusCode != http.StatusCreated {
 		var r refusal
 		if json.Unmarshal(answer, &r) == nil && r.Code != "" {
-			return Opened{}, &apiclient.Refusal{Message: r.Code, Code: r.Code, Detail: r.Detail, Remedy: r.Remedy, Status: r.Status, Context: r.Context, Details: r.Details}
+			return Opened{}, &apiclient.Refusal{Message: r.Code, Code: r.Code, Detail: firstNonEmpty(r.Sentence, r.Detail), Remedy: r.Remedy, Status: r.Status, Context: r.Context, Details: r.Details}
 		}
 		var f fault
 		if resp.StatusCode == http.StatusServiceUnavailable && json.Unmarshal(answer, &f) == nil && f.Retryable {
@@ -84,10 +84,22 @@ type fault struct {
 
 // refusal is FLMNT-ADR-003 §1's HTTP body, a refusal under its own status, passed through unchanged.
 type refusal struct {
-	Code    string         `json:"code"`
-	Detail  string         `json:"detail"`
-	Remedy  string         `json:"remedy"`
-	Status  int            `json:"status"`
-	Context string         `json:"context"`
-	Details map[string]any `json:"details"`
+	Code     string         `json:"code"`
+	Sentence string         `json:"sentence"`
+	Detail   string         `json:"detail"`
+	Remedy   string         `json:"remedy"`
+	Status   int            `json:"status"`
+	Context  string         `json:"context"`
+	Details  map[string]any `json:"details"`
+}
+
+// firstNonEmpty is the first of values that is not empty: a refusal's sentence (FLMNT-ADR-003 §1, the host url's
+// body), else the detail GraphQL extensions carry.
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
 }

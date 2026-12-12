@@ -263,7 +263,9 @@ func TestAGuestSetupRerunReplacesTheEntrysCredentialAndKeepsOneEntry(t *testing.
 func TestAGuestSetupRefusalPrintsItsCodeDetailAndRemedyExitsNonZeroAndLeavesMCPJSONUnchanged(t *testing.T) {
 	withIdentity(t, identity.Identity{Sub: guestSub}, nil)
 	for code, status := range map[string]int{"TUNNEL_NOT_DECLARED": 403, "INVITE_CODE_INVALID": 403, "LOCAL_IDENTITY_REQUIRED": 422, "ACTOR_NOT_ACCEPTED": 403} {
-		body := `{"code":"` + code + `","detail":"the detail of ` + code + `","remedy":"the remedy of ` + code + `","status":` + strconv.Itoa(status) + `,"context":"Provenance","details":{}}`
+		// FLMNT-ADR-003 §1's body as the host url answers it (contracts/adrs/refusal.schema.json): its sentence, not the
+		// GraphQL extensions' detail
+		body := `{"code":"` + code + `","sentence":"the detail of ` + code + `","remedy":"the remedy of ` + code + `","status":` + strconv.Itoa(status) + `,"context":"Provenance","details":{}}`
 		host := newFakeHost(t, status, body)
 		_, _, stderr, err := setupAsGuest(t, host.origin, func(dir string) {
 			_ = os.WriteFile(".mcp.json", []byte("{}\n"), 0o644)
