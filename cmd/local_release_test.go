@@ -22,7 +22,12 @@ type releaseServer struct {
 
 func (r *releaseServer) publish(t *testing.T, s signer, tag, compose string) {
 	t.Helper()
-	for name, body := range map[string][]byte{"compose.yaml": []byte(compose), "evidence.tar.gz": []byte("evidence " + tag)} {
+	for name, body := range map[string][]byte{
+		"compose.yaml":    []byte(compose),
+		"evidence.tar.gz": []byte("evidence " + tag),
+		"router.json":     []byte(`{"version":"` + tag + `"}`),
+		"router.yaml":     []byte("listen_addr: 127.0.0.1:4010 # " + tag + "\n"),
+	} {
 		r.files[tag+"/"+name] = body
 		r.files[tag+"/"+name+".sig"] = s.sign(t, body)
 	}
@@ -69,11 +74,50 @@ func TestLocalUpWithNothingCachedFetchesThePinnedReleaseVerifiesItCachesItAndRun
 	if err != nil || !strings.HasSuffix(out, "compose -f "+baseline+" up -d\n") {
 		t.Fatalf("local up with nothing cached: %q (%v)", out, err)
 	}
-	for _, name := range []string{"compose.yaml", "compose.yaml.sig", "evidence.tar.gz", "evidence.tar.gz.sig"} {
+	for _, name := range []string{"compose.yaml", "compose.yaml.sig", "evidence.tar.gz", "evidence.tar.gz.sig", "router.json", "router.json.sig", "router.yaml", "router.yaml.sig"} {
 		got, err := os.ReadFile(filepath.Join(home, ".flmnt", "harness", name))
 		if err != nil || string(got) != string(releases.files["v0.9.0-test/"+name]) {
 			t.Fatalf("%s was not cached as the release serves it: %q (%v)", name, got, err)
 		}
+	}
+}
+
+func TestLocalUpPutsTheReleasesRouterFilesUnderTheVolumesPathsRouterDirectoryForTheRouterToMount(t *testing.T) {
+	release := newSigner(t)
+	trust(t, release)
+	releases := serveReleases(t)
+	releases.publish(t, release, "v0.9.0-test", "services: {}\n")
+	pinRelease(t, "v0.9.0-test")
+	composeRenders(t, "baseline")
+	if _, home, err := runLocalHarness(t, "", "up"); err != nil {
+		t.Fatal(err)
+	} else {
+		for _, name := range []string{"router.json", "router.yaml"} {
+			path := filepath.Join(home, ".flmnt", "volumes", "router", name)
+			got, err := os.ReadFile(path)
+			if err != nil || string(got) != string(releases.files["v0.9.0-test/"+name]) {
+				t.Fatalf("%s is not the release's under the volumes path: %q (%v)", name, got, err)
+			}
+			if info, _ := os.Stat(path); info.Mode().Perm() != 0o644 {
+				t.Fatalf("%s is %v, not readable by the router's user", name, info.Mode().Perm())
+			}
+		}
+	}
+}
+
+func TestLocalUpCachesNothingWhenTheFetchedRouterConfigurationIsNotSignedByFlmnt(t *testing.T) {
+	release := newSigner(t)
+	trust(t, release)
+	releases := serveReleases(t)
+	releases.publish(t, release, "v0.9.0-test", "services: {}\n")
+	releases.files["v0.9.0-test/router.yaml.sig"] = newSigner(t).sign(t, releases.files["v0.9.0-test/router.yaml"])
+	pinRelease(t, "v0.9.0-test")
+	out, home, err := runLocalHarness(t, "", "up")
+	if err == nil || out != "" || !strings.Contains(err.Error(), "router.yaml") || !strings.Contains(err.Error(), "nothing was cached") {
+		t.Fatalf("local up with a router configuration another key signed: %q (%v)", out, err)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".flmnt", "harness")); err == nil {
+		t.Fatal("a release whose router configuration did not verify was cached")
 	}
 }
 

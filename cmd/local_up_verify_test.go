@@ -55,7 +55,7 @@ func cacheBaseline(t *testing.T, home string, s signer) string {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	for name, body := range map[string][]byte{"compose.yaml": []byte("services: {}\n"), "evidence.tar.gz": []byte("evidence")} {
+	for name, body := range map[string][]byte{"compose.yaml": []byte("services: {}\n"), "evidence.tar.gz": []byte("evidence"), "router.json": []byte("{}"), "router.yaml": []byte("version: \"1\"\n")} {
 		write(t, filepath.Join(dir, name), body)
 		write(t, filepath.Join(dir, name+".sig"), s.sign(t, body))
 	}
@@ -84,6 +84,21 @@ func TestLocalUpRefusesACachedBaselineSignedByAKeyThatIsNotFlmntsAndRunsNothing(
 	}
 	if !strings.Contains(err.Error(), "compose.yaml") || !strings.Contains(err.Error(), "flmnt's release key") {
 		t.Fatalf("the refusal does not name the file and the key: %v", err)
+	}
+}
+
+func TestLocalUpRefusesACachedBaselineWhoseRouterFileWasReplacedAfterTheFetchAndRunsNothing(t *testing.T) {
+	release := newSigner(t)
+	trust(t, release)
+	for _, name := range []string{"router.json", "router.yaml"} {
+		withBaseline(t, func(t *testing.T, home string) {
+			dir := cacheBaseline(t, home, release)
+			write(t, filepath.Join(dir, name), []byte("replaced after the fetch"))
+		})
+		out, _, err := runLocalHarness(t, "", "up")
+		if err == nil || out != "" || !strings.Contains(err.Error(), name) {
+			t.Fatalf("local up ran with a %s the release key did not sign: %q (%v)", name, out, err)
+		}
 	}
 }
 

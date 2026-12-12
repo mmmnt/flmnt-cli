@@ -26,8 +26,21 @@ var ReleaseBase = "https://github.com/mmmnt/flmnt/releases/download"
 // LatestReleaseURL answers flmnt's latest release as {"tag_name": ...}.
 var LatestReleaseURL = "https://api.github.com/repos/mmmnt/flmnt/releases/latest"
 
-// baselineAssets are the files a baseline is: the compose file and the evidence bundle, each with its signature.
-var baselineAssets = []string{"compose.yaml", "compose.yaml.sig", "evidence.tar.gz", "evidence.tar.gz.sig"}
+// SignedAssets are the files a baseline is, each fetched with its signature: the compose file, the evidence bundle and
+// the router's two files, router.json and its one configuration file, which `local up` mounts read-only under the
+// volumes path's router/ (FLMNT-ADR-013 R1).
+var SignedAssets = []string{"compose.yaml", "evidence.tar.gz", "router.json", "router.yaml"}
+
+// RouterFiles are the signed assets the router mounts.
+var RouterFiles = []string{"router.json", "router.yaml"}
+
+func baselineAssets() []string {
+	var all []string
+	for _, asset := range SignedAssets {
+		all = append(all, asset, asset+".sig")
+	}
+	return all
+}
 
 // releaseFile names the tag the cached baseline came from, beside it.
 const releaseFile = "release"
@@ -72,12 +85,12 @@ func FetchBaseline(tag string) error {
 		return err
 	}
 	defer os.RemoveAll(staging)
-	for _, asset := range baselineAssets {
+	for _, asset := range baselineAssets() {
 		if err := fetch(ReleaseBase+"/"+tag+"/"+asset, filepath.Join(staging, asset)); err != nil {
 			return fmt.Errorf("fetching flmnt release %s's %s: %w; nothing was cached", tag, asset, err)
 		}
 	}
-	for _, signed := range []string{"compose.yaml", "evidence.tar.gz"} {
+	for _, signed := range SignedAssets {
 		if err := VerifyFile(filepath.Join(staging, signed)); err != nil {
 			return fmt.Errorf("flmnt release %s: %w; nothing was cached", tag, err)
 		}

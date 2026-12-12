@@ -54,6 +54,9 @@ func runCompose(cmd *cobra.Command, args []string) error {
 	if err := harness.WriteCertificates(volumes, secrets); err != nil {
 		return err
 	}
+	if err := harness.WriteRouterFiles(volumes); err != nil {
+		return err
+	}
 	// the node's local identity, of which core reads the sub (CP-7, CP-16), and the host credential's hash (MR-12),
 	// when this machine holds them
 	if id, err := identity.Load(); err == nil {

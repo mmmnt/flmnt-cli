@@ -75,8 +75,9 @@ func inProject(projectDir, p string) string {
 	return filepath.Join(projectDir, p)
 }
 
-// VerifyBaseline checks the cached baseline and the evidence bundle beside it against flmnt's release key before anything runs, every time, so a file
-// replaced on disk after it was fetched is caught (FLMNT-ADR-013 N4); with no baseline cached there is nothing to check.
+// VerifyBaseline checks the cached baseline and every signed file beside it against flmnt's release key before anything
+// runs, every time, so a file replaced on disk after it was fetched is caught (FLMNT-ADR-013 N4); with no baseline cached
+// there is nothing to check.
 func VerifyBaseline() error {
 	baseline, err := Baseline()
 	if err != nil {
@@ -85,8 +86,41 @@ func VerifyBaseline() error {
 	if _, err := os.Stat(baseline); err != nil {
 		return nil
 	}
-	if err := VerifyFile(baseline); err != nil {
+	for _, asset := range SignedAssets {
+		if err := VerifyFile(filepath.Join(filepath.Dir(baseline), asset)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// WriteRouterFiles copies the cached baseline's router.json and router.yaml, verified, to the volumes path's router/,
+// where the router's service block mounts them read-only (FLMNT-ADR-013 R1), on every start; with no baseline cached a
+// checkout's own compose files place them.
+func WriteRouterFiles(volumes string) error {
+	baseline, err := Baseline()
+	if err != nil {
 		return err
 	}
-	return VerifyFile(filepath.Join(filepath.Dir(baseline), "evidence.tar.gz"))
+	if _, err := os.Stat(baseline); err != nil {
+		return nil
+	}
+	dir := filepath.Join(volumes, "router")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	for _, name := range RouterFiles {
+		body, err := os.ReadFile(filepath.Join(filepath.Dir(baseline), name))
+		if err != nil {
+			return err
+		}
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, body, 0o644); err != nil {
+			return err
+		}
+		if err := os.Chmod(path, 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
 }
