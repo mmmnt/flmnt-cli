@@ -6,6 +6,7 @@ import (
 	"os/exec"
 
 	"github.com/mmmnt/flmnt-cli/v2/internal/harness"
+	"github.com/mmmnt/flmnt-cli/v2/internal/identity"
 	"github.com/mmmnt/flmnt-cli/v2/internal/setup"
 	"github.com/spf13/cobra"
 )
@@ -26,6 +27,13 @@ func runCompose(cmd *cobra.Command, args []string) error {
 	volumes, err := harness.VolumesPath(pc)
 	if err != nil {
 		return err
+	}
+	if len(args) > 0 && args[0] == "up" {
+		if cred, err := identity.HostCredential(); err == nil {
+			if err := harness.WriteHostCredentialHash(volumes, cred); err != nil {
+				return err
+			}
+		}
 	}
 	argv, err := harness.ComposeArgs(dir, pc, args)
 	if err != nil {

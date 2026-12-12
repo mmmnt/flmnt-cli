@@ -123,3 +123,16 @@ func TestLoginLocalRotateReplacesTheHostCredentialAndSaysCoreMustRestart(t *test
 		t.Fatalf("%q", out)
 	}
 }
+
+func TestLocalUpPlacesTheHeldHostCredentialsHashInItsVolumesPath(t *testing.T) {
+	stubIdentityRing(t)
+	cred, _, err := identity.EnsureHostCredential()
+	if err != nil {
+		t.Fatal(err)
+	}
+	volumes := t.TempDir()
+	if _, _, err := runLocalHarness(t, `{"compose_files":["compose.yaml"],"volumes_path":"`+volumes+`"}`, "up"); err != nil {
+		t.Fatal(err)
+	}
+	assertHashOf(t, hostCredentialHashFile(volumes), cred)
+}
