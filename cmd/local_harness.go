@@ -49,7 +49,17 @@ func runCompose(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	ring, err := identity.OpenRing()
+	if err != nil {
+		return err
+	}
+	secrets, err := harness.EnsureNodeSecrets(ring)
+	if err != nil {
+		return err
+	}
 	env := append(os.Environ(), "FLMNT_VOLUMES="+volumes, "FLMNT_VOLUMES_PATH="+volumes)
+	// the node's secrets go to this compose process alone, from the keychain, on every call (ADR-013 SL-1)
+	env = append(env, secrets.Env()...)
 	if len(args) > 0 && args[0] == "up" {
 		if err := judgeStack(dir, pc, volumes, env); err != nil {
 			return err
