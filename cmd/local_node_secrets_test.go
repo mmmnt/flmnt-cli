@@ -66,3 +66,14 @@ func TestLocalUpHandsComposeEachStoresPasswordFromTheKeychainMintedOnce(t *testi
 		}
 	}
 }
+
+func TestTheGraphStoresSecretNamesItsUserBeforeThePassword(t *testing.T) {
+	dump := composeEnv(t)
+	if _, _, err := runLocalHarness(t, `{"compose_files":["compose.yaml"],"volumes_path":"`+t.TempDir()+`"}`, "up"); err != nil {
+		t.Fatal(err)
+	}
+	got := handed(t, dump)["FLMNT_SECRET_NEO4J"]
+	if !strings.HasPrefix(got, "neo4j/") || len(got) < len("neo4j/")+32 {
+		t.Fatalf("FLMNT_SECRET_NEO4J=%q, want neo4j/<password>, as the image reads NEO4J_AUTH", got)
+	}
+}
