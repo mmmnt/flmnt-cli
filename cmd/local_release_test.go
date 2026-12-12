@@ -117,3 +117,31 @@ func TestLocalUpWithNothingCachedNoComposeFilesAndNoPinnedReleaseSaysThisBuildNa
 		t.Fatalf("local up with nothing to run: %q (%v)", out, err)
 	}
 }
+
+// cachedFrom gives the HOME runLocalHarness makes the baseline of release tag, fetched as `local up` fetches it.
+func cachedFrom(t *testing.T, tag string) {
+	t.Helper()
+	withBaseline(t, func(t *testing.T, home string) {
+		if err := harness.FetchBaseline(tag); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
+func TestLocalUpdateMovesTheCachedBaselineToFlmntsLatestReleaseVerifiedTheSameWay(t *testing.T) {
+	release := newSigner(t)
+	trust(t, release)
+	releases := serveReleases(t)
+	releases.publish(t, release, "v0.9.0-test", "services: {}\n")
+	releases.publish(t, release, "v0.10.0-test", "services: {} # newer\n")
+	releases.latest = "v0.10.0-test"
+	cachedFrom(t, "v0.9.0-test")
+	out, home, err := runLocalHarness(t, "", "update")
+	if err != nil || !strings.Contains(out, "v0.9.0-test") || !strings.Contains(out, "v0.10.0-test") {
+		t.Fatalf("local update: %q (%v)", out, err)
+	}
+	got, _ := os.ReadFile(filepath.Join(home, ".flmnt", "harness", "compose.yaml"))
+	if string(got) != "services: {} # newer\n" {
+		t.Fatalf("the cache holds %q, not the newer release's compose file", got)
+	}
+}

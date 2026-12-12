@@ -1,6 +1,7 @@
 package harness
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -107,4 +108,23 @@ func fetch(url, path string) error {
 		return err
 	}
 	return f.Close()
+}
+
+// LatestRelease is flmnt's latest release tag.
+func LatestRelease() (string, error) {
+	resp, err := httpClient.Get(LatestReleaseURL)
+	if err != nil {
+		return "", fmt.Errorf("asking for flmnt's latest release: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("asking for flmnt's latest release: %s answered HTTP %d", LatestReleaseURL, resp.StatusCode)
+	}
+	var body struct {
+		TagName string `json:"tag_name"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&body); err != nil || body.TagName == "" {
+		return "", fmt.Errorf("asking for flmnt's latest release: no tag in the answer")
+	}
+	return body.TagName, nil
 }
