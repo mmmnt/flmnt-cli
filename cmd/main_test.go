@@ -8,6 +8,7 @@ import (
 
 	"github.com/99designs/keyring"
 	"github.com/mmmnt/flmnt-cli/v2/internal/auth"
+	"github.com/mmmnt/flmnt-cli/v2/internal/harness"
 	"github.com/mmmnt/flmnt-cli/v2/internal/identity"
 	"github.com/mmmnt/flmnt-cli/v2/internal/localadmin"
 )
@@ -54,6 +55,11 @@ func TestMain(m *testing.M) {
 		}
 		return pending(base, code)
 	}
+	// flmnt's releases and this machine's GitHub login are out of reach: no release is pinned, no login is held and the
+	// release hosts refuse, so a test that fetches serves its own releases (serveReleases) and pins its own tag.
+	harness.PinnedRelease = ""
+	harness.GitHubToken = func() string { return "" }
+	harness.ReleaseBase, harness.LatestReleaseURL, harness.ReleaseAPI = "http://127.0.0.1:9/download", "http://127.0.0.1:9/latest", "http://127.0.0.1:9/api"
 	code := m.Run()
 	_ = os.RemoveAll(home)
 	os.Exit(code)
