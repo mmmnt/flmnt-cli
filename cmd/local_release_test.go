@@ -16,8 +16,15 @@ import (
 // /latest answers {"tag_name": latest}. Every file is signed by a throwaway key the test trusts in place of flmnt's;
 // no real release is ever fetched or made.
 type releaseServer struct {
-	files  map[string][]byte // "<tag>/<asset>"
-	latest string
+	files   map[string][]byte // "<tag>/<asset>"
+	latest  string
+	private bool   // a private repository's release: the download URL and the latest answer 404 without the token
+	token   string // the GitHub login this machine holds, or "" for none
+	seen    []string
+}
+
+func (r *releaseServer) authorized(req *http.Request) bool {
+	return r.token != "" && req.Header.Get("Authorization") == "Bearer "+r.token
 }
 
 func (r *releaseServer) publish(t *testing.T, s signer, tag, compose string) {
@@ -36,23 +43,139 @@ func (r *releaseServer) publish(t *testing.T, s signer, tag, compose string) {
 func serveReleases(t *testing.T) *releaseServer {
 	t.Helper()
 	r := &releaseServer{files: map[string][]byte{}}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		if req.URL.Path == "/latest" {
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		r.seen = append(r.seen, req.URL.Path)
+		path := req.URL.Path
+		switch {
+		case path == "/latest":
+			if r.private && !r.authorized(req) {
+				http.NotFound(w, req)
+				return
+			}
 			_ = json.NewEncoder(w).Encode(map[string]string{"tag_name": r.latest})
-			return
+		case strings.HasPrefix(path, "/api/releases/tags/"):
+			tag := strings.TrimPrefix(path, "/api/releases/tags/")
+			if !r.authorized(req) {
+				http.NotFound(w, req)
+				return
+			}
+			var assets []map[string]string
+			for key := range r.files {
+				if name, ok := strings.CutPrefix(key, tag+"/"); ok {
+					assets = append(assets, map[string]string{"name": name, "url": srv.URL + "/api/assets/" + key})
+				}
+			}
+			if assets == nil {
+				http.NotFound(w, req)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"tag_name": tag, "assets": assets})
+		case strings.HasPrefix(path, "/api/assets/"):
+			body, ok := r.files[strings.TrimPrefix(path, "/api/assets/")]
+			if !ok || !r.authorized(req) || req.Header.Get("Accept") != "application/octet-stream" {
+				http.NotFound(w, req)
+				return
+			}
+			_, _ = w.Write(body)
+		default:
+			body, ok := r.files[strings.TrimPrefix(path, "/download/")]
+			if !ok || r.private {
+				http.NotFound(w, req)
+				return
+			}
+			_, _ = w.Write(body)
 		}
-		body, ok := r.files[strings.TrimPrefix(req.URL.Path, "/download/")]
-		if !ok {
-			http.NotFound(w, req)
-			return
-		}
-		_, _ = w.Write(body)
 	}))
 	t.Cleanup(srv.Close)
-	base, latest := harness.ReleaseBase, harness.LatestReleaseURL
-	harness.ReleaseBase, harness.LatestReleaseURL = srv.URL+"/download", srv.URL+"/latest"
-	t.Cleanup(func() { harness.ReleaseBase, harness.LatestReleaseURL = base, latest })
+	base, latest, api, token := harness.ReleaseBase, harness.LatestReleaseURL, harness.ReleaseAPI, harness.GitHubToken
+	harness.ReleaseBase, harness.LatestReleaseURL, harness.ReleaseAPI = srv.URL+"/download", srv.URL+"/latest", srv.URL+"/api"
+	harness.GitHubToken = func() string { return r.token }
+	t.Cleanup(func() {
+		harness.ReleaseBase, harness.LatestReleaseURL, harness.ReleaseAPI, harness.GitHubToken = base, latest, api, token
+	})
 	return r
+}
+
+func TestLocalUpFetchesAPrivateReleaseThroughGitHubsAPIWithThisMachinesLoginAndRuns(t *testing.T) {
+	release := newSigner(t)
+	trust(t, release)
+	releases := serveReleases(t)
+	releases.private, releases.token = true, "gho_machine_login"
+	releases.publish(t, release, "v0.9.0-test", "services: {}\n")
+	pinRelease(t, "v0.9.0-test")
+	composeRenders(t, "baseline")
+	out, home, err := runLocalHarness(t, "", "up")
+	if err != nil || !strings.HasSuffix(out, "up -d\n") {
+		t.Fatalf("local up of a private release with a login: %q (%v)", out, err)
+	}
+	for _, name := range []string{"compose.yaml", "evidence.tar.gz.sig", "router.yaml"} {
+		got, err := os.ReadFile(filepath.Join(home, ".flmnt", "harness", name))
+		if err != nil || string(got) != string(releases.files["v0.9.0-test/"+name]) {
+			t.Fatalf("%s was not cached from the private release: %q (%v)", name, got, err)
+		}
+	}
+	for _, p := range releases.seen {
+		if strings.HasPrefix(p, "/download/") {
+			t.Fatalf("with a login the anonymous download was asked: %v", releases.seen)
+		}
+	}
+}
+
+func TestLocalUpNeverWritesThisMachinesGitHubLoginToDisk(t *testing.T) {
+	release := newSigner(t)
+	trust(t, release)
+	releases := serveReleases(t)
+	releases.private, releases.token = true, "gho_never_on_disk_7f3a"
+	releases.publish(t, release, "v0.9.0-test", "services: {}\n")
+	pinRelease(t, "v0.9.0-test")
+	composeRenders(t, "baseline")
+	_, home, err := runLocalHarness(t, "", "up")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = filepath.Walk(home, func(path string, info os.FileInfo, err error) error {
+		if err != nil || info.IsDir() {
+			return nil
+		}
+		if body, _ := os.ReadFile(path); strings.Contains(string(body), releases.token) {
+			t.Fatalf("the GitHub login was written to %s", path)
+		}
+		return nil
+	})
+}
+
+func TestLocalUpWithoutALoginSaysTheReleaseIsPrivateAndHowToSignInAndCachesNothing(t *testing.T) {
+	release := newSigner(t)
+	trust(t, release)
+	releases := serveReleases(t)
+	releases.private = true
+	releases.publish(t, release, "v0.9.0-test", "services: {}\n")
+	pinRelease(t, "v0.9.0-test")
+	out, home, err := runLocalHarness(t, "", "up")
+	if err == nil || out != "" {
+		t.Fatalf("local up of a private release with no login: %q (%v)", out, err)
+	}
+	for _, want := range []string{"v0.9.0-test", "gh auth login", "GH_TOKEN", "nothing was cached"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Fatalf("the refusal does not say %q: %v", want, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(home, ".flmnt", "harness")); err == nil {
+		t.Fatal("a private release with no login cached something")
+	}
+}
+
+func TestLocalUpdateFindsAPrivateReleasesLatestTagWithThisMachinesLogin(t *testing.T) {
+	release := newSigner(t)
+	trust(t, release)
+	releases := serveReleases(t)
+	releases.private, releases.token = true, "gho_machine_login"
+	releases.publish(t, release, "v0.9.0-test", "services: {}\n")
+	releases.latest = "v0.9.0-test"
+	if tag, err := harness.LatestRelease(); err != nil || tag != "v0.9.0-test" {
+		t.Fatalf("the latest private release with a login: %q (%v)", tag, err)
+	}
 }
 
 func pinRelease(t *testing.T, tag string) {

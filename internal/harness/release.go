@@ -2,10 +2,12 @@ package harness
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -25,6 +27,28 @@ var ReleaseBase = "https://github.com/mmmnt/flmnt/releases/download"
 
 // LatestReleaseURL answers flmnt's latest release as {"tag_name": ...}.
 var LatestReleaseURL = "https://api.github.com/repos/mmmnt/flmnt/releases/latest"
+
+// ReleaseAPI is flmnt's repository on GitHub's API: <ReleaseAPI>/releases/tags/<tag> lists a release's assets, each
+// downloadable with the token while the repository is private (founder 2026-12-12, option A, flmnt decision 41273f22).
+var ReleaseAPI = "https://api.github.com/repos/mmmnt/flmnt"
+
+// GitHubToken is the GitHub login this machine already holds: GH_TOKEN, then GITHUB_TOKEN, then `gh auth token`, or ""
+// for none. The CLI only sends it to GitHub and never writes or prints it.
+var GitHubToken = func() string {
+	for _, name := range []string{"GH_TOKEN", "GITHUB_TOKEN"} {
+		if v := strings.TrimSpace(os.Getenv(name)); v != "" {
+			return v
+		}
+	}
+	out, err := exec.Command("gh", "auth", "token", "--hostname", "github.com").Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// signIn is what a refusal of a release that answered 404 without a login tells the person.
+const signIn = "flmnt's releases are private for now: sign in with `gh auth login` (or set GH_TOKEN) with access to mmmnt/flmnt"
 
 // SignedAssets are the files a baseline is, each fetched with its signature: the compose file, the evidence bundle and
 // the router's two files, router.json and its one configuration file, which `local up` mounts read-only under the
@@ -85,8 +109,29 @@ func FetchBaseline(tag string) error {
 		return err
 	}
 	defer os.RemoveAll(staging)
+	token := GitHubToken()
+	urls := map[string]string{}
+	if token != "" {
+		if urls, err = releaseAssetURLs(tag, token); err != nil {
+			return fmt.Errorf("flmnt release %s: %w; nothing was cached", tag, err)
+		}
+	}
 	for _, asset := range baselineAssets() {
-		if err := fetch(ReleaseBase+"/"+tag+"/"+asset, filepath.Join(staging, asset)); err != nil {
+		var err error
+		if token != "" {
+			url, ok := urls[asset]
+			if !ok {
+				return fmt.Errorf("fetching flmnt release %s's %s: the release has no such file; nothing was cached", tag, asset)
+			}
+			err = fetchWith(url, filepath.Join(staging, asset), token, "application/octet-stream")
+		} else {
+			err = fetch(ReleaseBase+"/"+tag+"/"+asset, filepath.Join(staging, asset))
+			var nf notFound
+			if errors.As(err, &nf) {
+				err = fmt.Errorf("%w (%s)", err, signIn)
+			}
+		}
+		if err != nil {
 			return fmt.Errorf("fetching flmnt release %s's %s: %w; nothing was cached", tag, asset, err)
 		}
 	}
@@ -104,15 +149,74 @@ func FetchBaseline(tag string) error {
 	return os.Rename(staging, dir)
 }
 
+// notFound is a URL that answered 404.
+type notFound struct{ url string }
+
+func (e notFound) Error() string { return e.url + " answered HTTP 404" }
+
+func get(url, token, accept string) (*http.Response, error) {
+	req, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	if accept != "" {
+		req.Header.Set("Accept", accept)
+	}
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode == http.StatusNotFound {
+		resp.Body.Close()
+		return nil, notFound{url}
+	}
+	if resp.StatusCode != http.StatusOK {
+		resp.Body.Close()
+		return nil, fmt.Errorf("%s answered HTTP %d", url, resp.StatusCode)
+	}
+	return resp, nil
+}
+
+// releaseAssetURLs lists release tag's files on GitHub's API, each name to the URL its bytes download from with token.
+func releaseAssetURLs(tag, token string) (map[string]string, error) {
+	resp, err := get(ReleaseAPI+"/releases/tags/"+tag, token, "application/vnd.github+json")
+	var nf notFound
+	if errors.As(err, &nf) {
+		return nil, fmt.Errorf("GitHub knows no release %s that this machine's login can read", tag)
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	var body struct {
+		Assets []struct {
+			Name string `json:"name"`
+			URL  string `json:"url"`
+		} `json:"assets"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&body); err != nil {
+		return nil, fmt.Errorf("GitHub's answer for release %s is not a release: %w", tag, err)
+	}
+	urls := map[string]string{}
+	for _, a := range body.Assets {
+		urls[a.Name] = a.URL
+	}
+	return urls, nil
+}
+
 func fetch(url, path string) error {
-	resp, err := httpClient.Get(url)
+	return fetchWith(url, path, "", "")
+}
+
+func fetchWith(url, path, token, accept string) error {
+	resp, err := get(url, token, accept)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("%s answered HTTP %d", url, resp.StatusCode)
-	}
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
 		return err
@@ -126,14 +230,16 @@ func fetch(url, path string) error {
 
 // LatestRelease is flmnt's latest release tag.
 func LatestRelease() (string, error) {
-	resp, err := httpClient.Get(LatestReleaseURL)
+	token := GitHubToken()
+	resp, err := get(LatestReleaseURL, token, "application/vnd.github+json")
+	var nf notFound
+	if errors.As(err, &nf) && token == "" {
+		return "", fmt.Errorf("asking for flmnt's latest release: %w (%s)", err, signIn)
+	}
 	if err != nil {
 		return "", fmt.Errorf("asking for flmnt's latest release: %w", err)
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("asking for flmnt's latest release: %s answered HTTP %d", LatestReleaseURL, resp.StatusCode)
-	}
 	var body struct {
 		TagName string `json:"tag_name"`
 	}
