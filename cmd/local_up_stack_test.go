@@ -55,7 +55,8 @@ func schemaWithoutTheServicesTheBaselineLacks(t *testing.T) {
 	services := schema["properties"].(map[string]any)["services"].(map[string]any)
 	var kept []any
 	for _, name := range services["required"].([]any) {
-		if !strings.HasPrefix(name.(string), "flmnt-") || name == "flmnt-eventstore" || name == "flmnt-neo4j" || name == "flmnt-redis" {
+		if !strings.HasPrefix(name.(string), "flmnt-") || name == "flmnt-eventstore" || name == "flmnt-neo4j" || name == "flmnt-redis" ||
+			strings.HasPrefix(name.(string), "flmnt-workflow") {
 			kept = append(kept, name)
 		}
 	}

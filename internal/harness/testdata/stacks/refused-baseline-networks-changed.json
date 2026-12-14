@@ -1,40 +1,62 @@
 {
-  "name": "flmnt-wt-sl1",
+  "name": "flmnt",
   "networks": {
     "flmnt-edge": {
-      "name": "flmnt-wt-sl1_flmnt-edge",
+      "name": "flmnt_flmnt-edge",
       "ipam": {}
     },
     "flmnt-internal": {
-      "name": "flmnt-wt-sl1_flmnt-internal",
+      "name": "flmnt_flmnt-internal",
+      "ipam": {},
+      "internal": true
+    },
+    "flmnt-workflow": {
+      "name": "flmnt_flmnt-workflow",
+      "ipam": {},
+      "internal": true
+    },
+    "flmnt-workflow-store": {
+      "name": "flmnt_flmnt-workflow-store",
       "ipam": {},
       "internal": true
     }
   },
   "secrets": {
     "flmnt-eventstore": {
-      "name": "flmnt-wt-sl1_flmnt-eventstore",
+      "name": "flmnt_flmnt-eventstore",
       "environment": "FLMNT_SECRET_EVENTSTORE"
     },
     "flmnt-eventstore-tls-key": {
-      "name": "flmnt-wt-sl1_flmnt-eventstore-tls-key",
+      "name": "flmnt_flmnt-eventstore-tls-key",
       "environment": "FLMNT_SECRET_EVENTSTORE_TLS_KEY"
     },
     "flmnt-neo4j": {
-      "name": "flmnt-wt-sl1_flmnt-neo4j",
+      "name": "flmnt_flmnt-neo4j",
       "environment": "FLMNT_SECRET_NEO4J"
     },
     "flmnt-neo4j-tls-key": {
-      "name": "flmnt-wt-sl1_flmnt-neo4j-tls-key",
+      "name": "flmnt_flmnt-neo4j-tls-key",
       "environment": "FLMNT_SECRET_NEO4J_TLS_KEY"
     },
     "flmnt-redis": {
-      "name": "flmnt-wt-sl1_flmnt-redis",
+      "name": "flmnt_flmnt-redis",
       "environment": "FLMNT_SECRET_REDIS"
     },
     "flmnt-redis-tls-key": {
-      "name": "flmnt-wt-sl1_flmnt-redis-tls-key",
+      "name": "flmnt_flmnt-redis-tls-key",
       "environment": "FLMNT_SECRET_REDIS_TLS_KEY"
+    },
+    "flmnt-workflow-db": {
+      "name": "flmnt_flmnt-workflow-db",
+      "environment": "FLMNT_SECRET_WORKFLOW_DB"
+    },
+    "flmnt-workflow-db-tls-key": {
+      "name": "flmnt_flmnt-workflow-db-tls-key",
+      "environment": "FLMNT_SECRET_WORKFLOW_DB_TLS_KEY"
+    },
+    "flmnt-workflow-tls-key": {
+      "name": "flmnt_flmnt-workflow-tls-key",
+      "environment": "FLMNT_SECRET_WORKFLOW_TLS_KEY"
     }
   },
   "services": {
@@ -227,6 +249,216 @@
         "timeout": "5s",
         "interval": "5s",
         "retries": 24
+      }
+    },
+    "flmnt-workflow": {
+      "cap_drop": [
+        "ALL"
+      ],
+      "command": null,
+      "entrypoint": [
+        "sh",
+        "-c",
+        "set -eu\numask 077\nmkdir -p /tmp/flmnt-workflow\npw=\"$$(sed \"s/'/''/g\" /run/secrets/flmnt-workflow-db)\"\ndb() {\n  printf '%s\\n' \\\n    \"    $$1:\" \\\n    '      sql:' \\\n    '        pluginName: postgres12' \\\n    \"        databaseName: $$2\" \\\n    '        connectAddr: flmnt-workflow-db:5432' \\\n    '        connectProtocol: tcp' \\\n    '        user: temporal' \\\n    \"        password: '$$pw'\" \\\n    \"        maxConns: $$3\" \\\n    \"        maxIdleConns: $$3\" \\\n    '        maxConnLifetime: 1h' \\\n    '        tls:' \\\n    '          enabled: true' \\\n    '          caFile: /run/flmnt-ca.crt' \\\n    '          enableHostVerification: true' \\\n    '          serverName: flmnt-workflow-db'\n}\nrpc() {\n  printf '%s\\n' \"  $$1:\" '    rpc:' \"      grpcPort: $$2\" \"      membershipPort: $$3\" \"      bindOnIP: $$4\" \"      httpPort: $$5\"\n}\n{\n  printf '%s\\n' 'log:' '  stdout: true' '  level: warn' \\\n    'persistence:' '  numHistoryShards: 4' '  defaultStore: default' '  visibilityStore: visibility' '  datastores:'\n  db default temporal 20\n  db visibility temporal_visibility 10\n  printf '%s\\n' 'global:' '  membership:' '    maxJoinDuration: 30s' '    broadcastAddress: 127.0.0.1' \\\n    '  tls:' '    frontend:' '      server:' \\\n    '        certFile: /run/flmnt-certs/node.crt' \\\n    '        keyFile: /run/secrets/flmnt-workflow-tls-key' \\\n    '        requireClientAuth: true' \\\n    '        clientCaFiles:' '          - /run/flmnt-ca.crt' \\\n    'services:'\n  rpc frontend 7233 6933 0.0.0.0 0\n  rpc internal-frontend 7236 6936 127.0.0.1 0\n  rpc history 7234 6934 127.0.0.1 0\n  rpc matching 7235 6935 127.0.0.1 0\n  rpc worker 7239 6939 127.0.0.1 0\n  printf '%s\\n' 'clusterMetadata:' '  enableGlobalNamespace: false' '  failoverVersionIncrement: 10' \\\n    '  masterClusterName: active' '  currentClusterName: active' '  clusterInformation:' '    active:' \\\n    '      enabled: true' '      initialFailoverVersion: 1' '      rpcName: frontend' '      rpcAddress: 127.0.0.1:7233' \\\n    'dcRedirectionPolicy:' '  policy: noop'\n} \u003e /tmp/flmnt-workflow/config.yaml\nexec temporal-server --allow-no-auth --config-file /tmp/flmnt-workflow/config.yaml start \\\n  --service frontend --service internal-frontend --service history --service matching --service worker\n"
+      ],
+      "image": "temporalio/server@sha256:58396de462cc6bba5fc9590412ca1a1e7a112f2a1ae048b1db93b0ca5d8aa3a3",
+      "networks": {
+        "flmnt-workflow": null,
+        "flmnt-workflow-store": null
+      },
+      "secrets": [
+        {
+          "source": "flmnt-workflow-db",
+          "target": "/run/secrets/flmnt-workflow-db",
+          "uid": "1000",
+          "gid": "1000",
+          "mode": "0400"
+        },
+        {
+          "source": "flmnt-workflow-tls-key",
+          "target": "/run/secrets/flmnt-workflow-tls-key",
+          "uid": "1000",
+          "gid": "1000",
+          "mode": "0400"
+        }
+      ],
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "user": "1000:1000",
+      "volumes": [
+        {
+          "type": "bind",
+          "source": "/VOLUMES/certs/flmnt-workflow",
+          "target": "/run/flmnt-certs",
+          "read_only": true,
+          "bind": {}
+        },
+        {
+          "type": "bind",
+          "source": "/VOLUMES/certs/ca.crt",
+          "target": "/run/flmnt-ca.crt",
+          "read_only": true,
+          "bind": {}
+        },
+        {
+          "type": "image",
+          "source": "temporalio/admin-tools@sha256:3543f8b37ea077e2a220e56644ddb87024ad1b4311d217de57faed0b49ef40d5",
+          "target": "/opt/flmnt-probe",
+          "image": {
+            "subpath": "usr/local/bin"
+          }
+        }
+      ],
+      "depends_on": {
+        "flmnt-workflow-db": {
+          "condition": "service_healthy",
+          "required": true
+        },
+        "flmnt-workflow-schema": {
+          "condition": "service_completed_successfully",
+          "required": true
+        }
+      },
+      "expose": [
+        "7233"
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "/opt/flmnt-probe/temporal",
+          "operator",
+          "cluster",
+          "health",
+          "--address",
+          "localhost:7233",
+          "--tls-ca-path",
+          "/run/flmnt-ca.crt",
+          "--tls-cert-path",
+          "/run/flmnt-certs/node.crt",
+          "--tls-key-path",
+          "/run/secrets/flmnt-workflow-tls-key"
+        ],
+        "timeout": "10s",
+        "interval": "5s",
+        "retries": 24
+      }
+    },
+    "flmnt-workflow-db": {
+      "cap_drop": [
+        "ALL"
+      ],
+      "command": null,
+      "entrypoint": [
+        "sh",
+        "-c",
+        "set -e\numask 077\nprintf '%s\\n' 'local all all trust' 'hostssl all all all scram-sha-256' \u003e /tmp/pg_hba.conf\nexec docker-entrypoint.sh postgres -c listen_addresses='*' -c hba_file=/tmp/pg_hba.conf -c ssl=on \\\n  -c ssl_cert_file=/run/flmnt-certs/node.crt -c ssl_key_file=/run/secrets/flmnt-workflow-db-tls-key\n"
+      ],
+      "environment": {
+        "PGDATA": "/var/lib/postgresql/data/pgdata",
+        "POSTGRES_PASSWORD_FILE": "/run/secrets/flmnt-workflow-db",
+        "POSTGRES_USER": "temporal"
+      },
+      "image": "postgres@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a",
+      "networks": {
+        "flmnt-workflow-store": null
+      },
+      "secrets": [
+        {
+          "source": "flmnt-workflow-db",
+          "target": "/run/secrets/flmnt-workflow-db",
+          "uid": "1000",
+          "gid": "1000",
+          "mode": "0400"
+        },
+        {
+          "source": "flmnt-workflow-db-tls-key",
+          "target": "/run/secrets/flmnt-workflow-db-tls-key",
+          "uid": "1000",
+          "gid": "1000",
+          "mode": "0400"
+        }
+      ],
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "user": "1000:1000",
+      "volumes": [
+        {
+          "type": "bind",
+          "source": "/VOLUMES/workflow-db/data",
+          "target": "/var/lib/postgresql/data",
+          "bind": {}
+        },
+        {
+          "type": "bind",
+          "source": "/VOLUMES/certs/flmnt-workflow-db",
+          "target": "/run/flmnt-certs",
+          "read_only": true,
+          "bind": {}
+        }
+      ],
+      "expose": [
+        "5432"
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "pg_isready",
+          "-h",
+          "/var/run/postgresql",
+          "-U",
+          "temporal",
+          "-d",
+          "postgres"
+        ],
+        "timeout": "5s",
+        "interval": "5s",
+        "retries": 24
+      }
+    },
+    "flmnt-workflow-schema": {
+      "restart": "no",
+      "cap_drop": [
+        "ALL"
+      ],
+      "command": null,
+      "entrypoint": [
+        "sh",
+        "-c",
+        "set -eu\nSQL_PASSWORD=\"$$(cat /run/secrets/flmnt-workflow-db)\"\nexport SQL_PASSWORD\nset -- --plugin postgres12 --endpoint flmnt-workflow-db --port 5432 --user temporal --tls --tls-ca-file /run/flmnt-ca.crt\ntries=0\nuntil temporal-sql-tool \"$$@\" --db temporal create-database; do\n  tries=$$((tries + 1))\n  [ \"$$tries\" -lt 30 ] || exit 1\n  sleep 2\ndone\ntemporal-sql-tool \"$$@\" --db temporal_visibility create-database\ntemporal-sql-tool \"$$@\" --db temporal setup-schema -v 0.0\ntemporal-sql-tool \"$$@\" --db temporal update-schema -d /etc/temporal/schema/postgresql/v12/temporal/versioned\ntemporal-sql-tool \"$$@\" --db temporal_visibility setup-schema -v 0.0\ntemporal-sql-tool \"$$@\" --db temporal_visibility update-schema -d /etc/temporal/schema/postgresql/v12/visibility/versioned\n"
+      ],
+      "image": "temporalio/admin-tools@sha256:3543f8b37ea077e2a220e56644ddb87024ad1b4311d217de57faed0b49ef40d5",
+      "networks": {
+        "flmnt-workflow-store": null
+      },
+      "secrets": [
+        {
+          "source": "flmnt-workflow-db",
+          "target": "/run/secrets/flmnt-workflow-db",
+          "uid": "1000",
+          "gid": "1000",
+          "mode": "0400"
+        }
+      ],
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "user": "1000:1000",
+      "volumes": [
+        {
+          "type": "bind",
+          "source": "/VOLUMES/certs/ca.crt",
+          "target": "/run/flmnt-ca.crt",
+          "read_only": true,
+          "bind": {}
+        }
+      ],
+      "depends_on": {
+        "flmnt-workflow-db": {
+          "condition": "service_healthy",
+          "required": true
+        }
       }
     }
   }
