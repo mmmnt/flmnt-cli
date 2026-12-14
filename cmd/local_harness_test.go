@@ -13,8 +13,8 @@ import (
 
 // runLocalHarness runs `flmnt local <args>` in a checkout holding cfg, with a stub docker on PATH
 // that prints the volumes path it was given and its arguments.
-// dockerStub is the stub docker runLocalHarness puts on PATH.
-var dockerStub = "#!/bin/sh\necho \"$FLMNT_VOLUMES|$*\"\n"
+// dockerStub is the stub docker runLocalHarness puts on PATH; its daemon is Docker Engine 29.
+var dockerStub = "#!/bin/sh\n[ \"$1\" = version ] && { echo 29.0.0; exit 0; }\necho \"$FLMNT_VOLUMES|$*\"\n"
 
 // beforeLocalHarness, when set, prepares the HOME runLocalHarness gives the CLI before it runs.
 var beforeLocalHarness func(t *testing.T, home string)

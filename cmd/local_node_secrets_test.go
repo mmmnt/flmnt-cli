@@ -15,6 +15,7 @@ import (
 // envStub is a docker that writes each FLMNT_SECRET_ variable it was given to a file of that name under
 // $FAKE_ENV_DUMP, for every call, and prints its arguments.
 const envStub = `#!/bin/sh
+[ "$1" = version ] && { echo 29.0.0; exit 0; }
 for v in $(env | sed -n -e 's/^\(FLMNT_SECRET_[A-Z0-9_]*\)=.*/\1/p' -e 's/^\(FLMNT_[UG]ID\)=.*/\1/p'); do printenv "$v" > "$FAKE_ENV_DUMP/$v"; done
 echo "$FLMNT_VOLUMES|$*"
 `

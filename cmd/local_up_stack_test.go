@@ -18,6 +18,7 @@ case "$*" in
   n=$(printf '%s\n' "$@" | grep -c '^-f$')
   if [ "$n" -gt 1 ]; then f="$FAKE_STACK_JSON"; else f="$FAKE_BASE_JSON"; fi
   sed -e "s|/CHECKOUT|$(pwd)|g" -e "s|/VOLUMES|$FLMNT_VOLUMES_PATH|g" "$f" ;;
+version*) echo 29.0.0 ;;
 *) echo "$FLMNT_VOLUMES|$*" ;;
 esac
 `

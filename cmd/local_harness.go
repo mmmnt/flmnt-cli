@@ -39,6 +39,11 @@ func runCompose(cmd *cobra.Command, args []string) error {
 	if err := harness.VerifyBaseline(); err != nil {
 		return err
 	}
+	if len(args) > 0 && args[0] == "up" {
+		if err := preflightDocker(); err != nil {
+			return err
+		}
+	}
 	argv, err := harness.ComposeArgs(dir, pc, args)
 	if err != nil {
 		return err
@@ -210,4 +215,24 @@ func fetchPinnedBaseline() error {
 		return nil
 	}
 	return harness.FetchBaseline(harness.PinnedRelease)
+}
+
+// preflightDocker refuses, before anything runs, a daemon too old for the baseline or one that does not answer. A
+// checkout with no baseline cached runs its own files, which ask for nothing of the kind.
+func preflightDocker() error {
+	baseline, err := harness.Baseline()
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(baseline); err != nil {
+		return nil
+	}
+	c := exec.Command("docker", "version", "--format", "{{.Server.Version}}")
+	var stderr strings.Builder
+	c.Stderr = &stderr
+	out, err := c.Output()
+	if err != nil {
+		return fmt.Errorf("local up could not ask Docker for its version: %v: %s", err, strings.TrimSpace(stderr.String()))
+	}
+	return harness.RequireDockerEngine(string(out))
 }
