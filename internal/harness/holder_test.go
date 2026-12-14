@@ -26,26 +26,6 @@ func release(t *testing.T) map[string]any {
 	return doc
 }
 
-// withSchemaForTheRelease leaves out of `required` only the probe, whose spec comes later.
-func withSchemaForTheRelease(t *testing.T) {
-	t.Helper()
-	var schema map[string]any
-	if err := json.Unmarshal([]byte(harnessSchema), &schema); err != nil {
-		t.Fatal(err)
-	}
-	services := schema["properties"].(map[string]any)["services"].(map[string]any)
-	var kept []any
-	for _, name := range services["required"].([]any) {
-		if name != "flmnt-probe" {
-			kept = append(kept, name)
-		}
-	}
-	services["required"] = kept
-	raw, _ := json.Marshal(schema)
-	Schema = string(raw)
-	t.Cleanup(func() { Schema = harnessSchema })
-}
-
 func refusals(t *testing.T, doc map[string]any) []string {
 	t.Helper()
 	raw, _ := json.Marshal(doc)
@@ -61,14 +41,12 @@ func service(doc map[string]any, name string) map[string]any {
 }
 
 func TestTheReleaseWithItsSecretsHolderIsAccepted(t *testing.T) {
-	withSchemaForTheRelease(t)
 	if reasons := refusals(t, release(t)); len(reasons) > 0 {
 		t.Fatalf("the release is refused: %v", reasons)
 	}
 }
 
 func TestOnlyThePlannedConsumersMountTheirOwnSecretsReadOnly(t *testing.T) {
-	withSchemaForTheRelease(t)
 	mount := func(source string, readOnly bool) map[string]any {
 		return map[string]any{"type": "volume", "source": source, "target": "/run/secrets", "read_only": readOnly, "volume": map[string]any{}}
 	}

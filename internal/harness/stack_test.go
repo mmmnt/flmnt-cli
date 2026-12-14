@@ -82,5 +82,5 @@ func withSchemaForTheBaselinesStores(t *testing.T) {
 		t.Fatal(err)
 	}
 	Schema = string(raw)
-	t.Cleanup(func() { Schema = harnessSchema })
+	t.Cleanup(func() { Schema = releasedSchema(harnessSchema) })
 }
