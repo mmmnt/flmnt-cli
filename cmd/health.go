@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"strings"
 
 	"github.com/mmmnt/flmnt-cli/v2/internal/auth"
@@ -20,7 +21,8 @@ var healthCmd = &cobra.Command{
 		"the hosted MCP otherwise — and says which environment that is. CORE_URL, ENGINE_URL and\n" +
 		"FLMNT_PROXY_PORT add probes for the older host-port local stack only when they are set. On a\n" +
 		"local server the local identity and the stored harness token are reported too: the sub and who the\n" +
-		"token is for, or that there is none and the login that records it.",
+		"token is for, or that there is none and the login that records it, and, when the node's workflow\n" +
+		"engine has a container on this machine, its own health check as `workflow`.",
 	Run: func(cmd *cobra.Command, args []string) {
 		serverURL := resolveAuthServerURL(cmd)
 		cfg := health.Config{
@@ -34,6 +36,9 @@ var healthCmd = &cobra.Command{
 		results := health.Check(cfg)
 		if httpx.IsLoopback(serverURL) {
 			results = append(results, localIdentityResult(), localTokenResult(cmd, serverURL))
+			if r, ok := workflowResult(); ok {
+				results = append(results, r)
+			}
 		}
 		out := cmd.OutOrStdout()
 		fmt.Fprintln(out, HealthEnvironmentLine(serverURL))
@@ -80,6 +85,24 @@ func localTokenResult(cmd *cobra.Command, serverURL string) health.Result {
 		actor = "present for " + identityOf(claims)
 	}
 	return health.Result{Service: "token", OK: true, Message: actor}
+}
+
+// workflowResult reads the workflow engine's own health check, the one compose runs in its container (FLMNT-ADR-013
+// amendment of 2026-12-13, Consequences): healthy is ok, any other state is down with docker's words for it. With no
+// engine container on this machine, or no docker answering, there is nothing to report and ok is false.
+func workflowResult() (health.Result, bool) {
+	out, err := exec.Command("docker", "ps", "-a", "--filter", "label=com.docker.compose.service=flmnt-workflow", "--format", "{{.Status}}").Output()
+	if err != nil {
+		return health.Result{}, false
+	}
+	status, _, _ := strings.Cut(strings.TrimSpace(string(out)), "\n")
+	if status == "" {
+		return health.Result{}, false
+	}
+	if strings.Contains(status, "(healthy)") {
+		return health.Result{Service: "workflow", OK: true, Message: "ok"}, true
+	}
+	return health.Result{Service: "workflow", OK: false, Message: "its health check says: " + status}, true
 }
 
 func RenderHealth(w io.Writer, results []health.Result) bool {

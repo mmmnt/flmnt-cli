@@ -252,6 +252,22 @@ all of this in `.flmnt.json`:
 `volumes_path` defaults to `~/.flmnt/volumes`. The CLI keeps everything else it holds for a person under
 `~/.flmnt` too, and moves in whatever an older build left in `~/.filament`.
 
+The node's secrets are minted once into the OS keychain and handed only to the `docker compose` process,
+as `FLMNT_SECRET_` variables, on every local command. They are each store's password, the harness CA, each
+store's TLS key, and the workflow engine's: its database's password (`FLMNT_SECRET_WORKFLOW_DB`), the TLS
+keys of the database's and the engine's certificates (`FLMNT_SECRET_WORKFLOW_DB_TLS_KEY`,
+`FLMNT_SECRET_WORKFLOW_TLS_KEY`) and the key of core's client certificate for the engine
+(`FLMNT_SECRET_WORKFLOW_CLIENT_KEY`). No key is written to a file. Only the public certificates are written,
+under `certs/` in the volumes path: `ca.crt`, `<service>/node.crt` for each store, `flmnt-workflow-db` and
+`flmnt-workflow`, and `flmnt-workflow-client/node.crt` (CN `flmnt-core`). The workflow database keeps its
+data in `workflow-db/data`, which the CLI makes at mode 0700. flmnt's own services, the database and the
+secrets holder run as your own uid and gid (`FLMNT_UID`, `FLMNT_GID`) unless the environment declares them.
+
+The baseline needs Docker Engine 28 or later: the workflow engine's health check mounts an image. `local up`
+refuses an older daemon before anything runs. `flmnt local status` shows each service's health check, the
+engine's included, and on a local server `flmnt health` reports the engine as `workflow` when its container
+is on this machine.
+
 ### Which workspace a command uses
 
 `brief`, `derive`, `gate` and `record-*` resolve the project in this order, first match wins:
@@ -299,7 +315,7 @@ flmnt whoami --json [--client <tool>]   # the identity as one JSON object (exit 
 # Local harness
 flmnt local up                   # start the local node: the baseline harness + the checkout's compose_files, stores under volumes_path
 flmnt local down                 # stop it; every store's data stays under the volumes path
-flmnt local status               # list its services
+flmnt local status               # list its services, each with its health check's state
 flmnt local compose <args...>    # any other docker compose call on the same stack (a seed job, a restart, logs)
 flmnt local parity [--workspace <name|id>]     # the parity of the workspace's latest finished rebuild
 flmnt local progress [--workspace <name|id>]   # how many entries that rebuild replayed

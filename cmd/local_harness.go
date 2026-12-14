@@ -112,10 +112,14 @@ var localUpCmd = &cobra.Command{
 		"checked against flmnt's release key every time, before anything runs; a file the key did not sign is\n" +
 		"refused. The merged stack is rendered with docker compose config and refused, with every reason, when\n" +
 		"flmnt's harness.schema.json refuses it or it changes what the baseline holds (FLMNT-ADR-013 N5).\n\n" +
-		"The node's secrets (each store's password, the harness CA and each store's TLS key) are minted once into\n" +
-		"the OS keychain. Every local command hands them, with the node's local identity and the host credential's\n" +
-		"hash, to the docker compose process alone, as FLMNT_SECRET_ variables; none is written to a file. Only\n" +
-		"the public certificates are written, under certs/ in the volumes path.",
+		"The node's secrets (each store's password, the harness CA, each store's TLS key, and the workflow\n" +
+		"engine's: its database's password, the database's and the engine's TLS keys and the key of core's client\n" +
+		"certificate) are minted once into the OS keychain. Every local command hands them, with the node's local\n" +
+		"identity and the host credential's hash, to the docker compose process alone, as FLMNT_SECRET_ variables;\n" +
+		"none is written to a file. Only the public certificates are written, under certs/ in the volumes path,\n" +
+		"and the workflow database's data directory is made there (workflow-db/data, 0700).\n\n" +
+		"The baseline needs Docker Engine 28 or later, since the workflow engine's health check mounts an image;\n" +
+		"an older daemon, or one that does not answer, is refused before anything runs.",
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, _ []string) error { return runCompose(cmd, []string{"up", "-d"}) },
 }
@@ -133,8 +137,10 @@ var localDownCmd = &cobra.Command{
 var localStatusCmd = &cobra.Command{
 	Use:   "status",
 	Short: "List the local node's services",
-	Args:  cobra.NoArgs,
-	RunE:  func(cmd *cobra.Command, _ []string) error { return runCompose(cmd, []string{"ps"}) },
+	Long: "Lists the local node's running services with docker compose ps, each with the state of its own health\n" +
+		"check (healthy, starting, unhealthy), the workflow engine's included.",
+	Args: cobra.NoArgs,
+	RunE: func(cmd *cobra.Command, _ []string) error { return runCompose(cmd, []string{"ps"}) },
 }
 
 var localComposeCmd = &cobra.Command{
