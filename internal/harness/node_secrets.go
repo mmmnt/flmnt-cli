@@ -18,6 +18,21 @@ import (
 // Stores are the baseline's three stores, each with a password secret of its own name.
 var Stores = []string{"flmnt-eventstore", "flmnt-neo4j", "flmnt-redis"}
 
+// The workflow engine's (FLMNT-ADR-013 amendment of 2026-12-13, E4, E5; FLMNT-SCAF-32): its database has a password
+// secret of its own name, the database and the engine each a server certificate whose key is the secret <service>-tls-key,
+// and core a client certificate for the engine, CN flmnt-core, written under certs/flmnt-workflow-client/, whose key is
+// the secret flmnt-workflow-client-key and reaches core through the secrets holder.
+const (
+	WorkflowDB        = "flmnt-workflow-db"
+	Workflow          = "flmnt-workflow"
+	WorkflowClient    = "flmnt-workflow-client"
+	WorkflowClientKey = "flmnt-workflow-client-key"
+	workflowClientCN  = "flmnt-core"
+)
+
+// servers are the services the harness CA signs a server certificate for: the stores and the workflow engine's two.
+var servers = append(append([]string{}, Stores...), WorkflowDB, Workflow)
+
 const nodeKeyPrefix = "node/"
 
 // SecretVariable is the variable compose reads a secret from: flmnt-neo4j-tls-key is FLMNT_SECRET_NEO4J_TLS_KEY.
@@ -27,18 +42,20 @@ func SecretVariable(secret string) string {
 }
 
 // NodeSecrets are the values a start hands compose, by secret name, and the public certificates written beside the
-// volumes path's data: the harness CA's, and each store's, whose private keys are among the values.
+// volumes path's data: the harness CA's, each server's and core's client certificate, whose private keys are among the
+// values.
 type NodeSecrets struct {
 	Values map[string]string
 	CACert string
 	Certs  map[string]string
 }
 
-// EnsureNodeSecrets is every store's password, the harness CA and each store's TLS key and certificate, each minted
-// into ring the first time and kept after.
+// EnsureNodeSecrets is every store's password and the workflow database's, the harness CA, each server's TLS key and
+// certificate, and core's client certificate for the workflow engine with its key, each minted into ring the first
+// time and kept after.
 func EnsureNodeSecrets(ring keyring.Keyring) (NodeSecrets, error) {
 	secrets := NodeSecrets{Values: map[string]string{}, Certs: map[string]string{}}
-	for _, store := range Stores {
+	for _, store := range append(append([]string{}, Stores...), WorkflowDB) {
 		value, err := held(ring, nodeKeyPrefix+store, func() (string, error) {
 			pw, err := randomHex(32)
 			if err != nil {
@@ -60,14 +77,20 @@ func EnsureNodeSecrets(ring keyring.Keyring) (NodeSecrets, error) {
 		return NodeSecrets{}, err
 	}
 	secrets.CACert = ca.Cert
-	for _, store := range Stores {
-		pair, err := heldPair(ring, nodeKeyPrefix+"tls/"+store, func() (pemPair, error) { return mintNodeCert(ca, store) })
+	for _, service := range servers {
+		pair, err := heldPair(ring, nodeKeyPrefix+"tls/"+service, func() (pemPair, error) { return mintNodeCert(ca, service) })
 		if err != nil {
 			return NodeSecrets{}, err
 		}
-		secrets.Values[store+"-tls-key"] = pair.Key
-		secrets.Certs[store] = pair.Cert
+		secrets.Values[service+"-tls-key"] = pair.Key
+		secrets.Certs[service] = pair.Cert
 	}
+	client, err := heldPair(ring, nodeKeyPrefix+"client/"+WorkflowClient, func() (pemPair, error) { return mintClientCert(ca, workflowClientCN) })
+	if err != nil {
+		return NodeSecrets{}, err
+	}
+	secrets.Values[WorkflowClientKey] = client.Key
+	secrets.Certs[WorkflowClient] = client.Cert
 	return secrets, nil
 }
 

@@ -169,3 +169,95 @@ func TestLocalUpHandsComposeTheNodeUsersOwnIdsUnlessDeclared(t *testing.T) {
 		t.Fatalf("the declared ids were not kept: FLMNT_UID=%q FLMNT_GID=%q", got["FLMNT_UID"], got["FLMNT_GID"])
 	}
 }
+
+// The workflow engine's secrets (FLMNT-ADR-013 amendment of 2026-12-13, E4, E5; FLMNT-SCAF-32): its database's
+// password, the TLS keys of the database's and the engine's server certificates, and the key of core's client
+// certificate, each minted once into the keychain and handed to compose alone; only the certificates are written.
+func TestLocalUpHandsComposeTheWorkflowEnginesSecretsForTheCertificatesItWrites(t *testing.T) {
+	stubIdentityRing(t)
+	volumes := t.TempDir()
+	cfg := `{"compose_files":["compose.yaml"],"volumes_path":"` + volumes + `"}`
+	dump := composeEnv(t)
+	if _, _, err := runLocalHarness(t, cfg, "up"); err != nil {
+		t.Fatal(err)
+	}
+	got := handed(t, dump)
+	if len(got["FLMNT_SECRET_WORKFLOW_DB"]) < 32 {
+		t.Fatalf("compose was handed no minted password for the workflow database (%d chars)", len(got["FLMNT_SECRET_WORKFLOW_DB"]))
+	}
+	roots := x509.NewCertPool()
+	caPEM, err := os.ReadFile(filepath.Join(volumes, "certs", "ca.crt"))
+	if err != nil || !roots.AppendCertsFromPEM(caPEM) {
+		t.Fatalf("no CA certificate at certs/ca.crt: %v", err)
+	}
+	certOf := func(dir string) (*x509.Certificate, []byte) {
+		t.Helper()
+		crtPEM, err := os.ReadFile(filepath.Join(volumes, "certs", dir, "node.crt"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		block, _ := pem.Decode(crtPEM)
+		crt, err := x509.ParseCertificate(block.Bytes)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if matches, _ := filepath.Glob(filepath.Join(volumes, "certs", dir, "*.key")); len(matches) > 0 {
+			t.Fatalf("a key was written to a file: %v", matches)
+		}
+		return crt, crtPEM
+	}
+	for service, variable := range map[string]string{
+		"flmnt-workflow-db": "FLMNT_SECRET_WORKFLOW_DB_TLS_KEY",
+		"flmnt-workflow":    "FLMNT_SECRET_WORKFLOW_TLS_KEY",
+	} {
+		crt, crtPEM := certOf(service)
+		for _, name := range []string{service, "localhost"} {
+			if _, err := crt.Verify(x509.VerifyOptions{DNSName: name, Roots: roots}); err != nil {
+				t.Fatalf("%s's certificate does not verify for %s under the node's CA: %v", service, name, err)
+			}
+		}
+		if _, err := tls.X509KeyPair(crtPEM, []byte(got[variable])); err != nil {
+			t.Fatalf("%s is not the key for %s's certificate: %v", variable, service, err)
+		}
+	}
+	client, clientPEM := certOf("flmnt-workflow-client")
+	if client.Subject.CommonName != "flmnt-core" || len(client.DNSNames) > 0 || len(client.IPAddresses) > 0 {
+		t.Fatalf("core's client certificate names %q with SANs %v %v; want CN flmnt-core and no name a server answers to", client.Subject.CommonName, client.DNSNames, client.IPAddresses)
+	}
+	if len(client.ExtKeyUsage) != 1 || client.ExtKeyUsage[0] != x509.ExtKeyUsageClientAuth {
+		t.Fatalf("core's client certificate's extended key usage is %v; want client authentication alone", client.ExtKeyUsage)
+	}
+	if _, err := client.Verify(x509.VerifyOptions{Roots: roots, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}}); err != nil {
+		t.Fatalf("core's client certificate does not verify under the node's CA: %v", err)
+	}
+	if _, err := tls.X509KeyPair(clientPEM, []byte(got["FLMNT_SECRET_WORKFLOW_CLIENT_KEY"])); err != nil {
+		t.Fatalf("FLMNT_SECRET_WORKFLOW_CLIENT_KEY is not the key for core's client certificate: %v", err)
+	}
+	dump = composeEnv(t)
+	if _, _, err := runLocalHarness(t, cfg, "status"); err != nil {
+		t.Fatal(err)
+	}
+	again := handed(t, dump)
+	for _, v := range []string{"FLMNT_SECRET_WORKFLOW_DB", "FLMNT_SECRET_WORKFLOW_DB_TLS_KEY", "FLMNT_SECRET_WORKFLOW_TLS_KEY", "FLMNT_SECRET_WORKFLOW_CLIENT_KEY"} {
+		if again[v] != got[v] {
+			t.Fatalf("%s changed between two calls: the keychain's value was not kept", v)
+		}
+	}
+}
+
+// The workflow database runs as the node user, so its data directory is made under the volumes path before compose
+// runs, never left for the daemon to make as root (FLMNT-ADR-013 amendment of 2026-12-13).
+func TestLocalUpMakesTheWorkflowDatabasesDataDirectoryUnderTheVolumesPath(t *testing.T) {
+	volumes := t.TempDir()
+	composeEnv(t)
+	if _, _, err := runLocalHarness(t, `{"compose_files":["compose.yaml"],"volumes_path":"`+volumes+`"}`, "up"); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(filepath.Join(volumes, "workflow-db", "data"))
+	if err != nil || !info.IsDir() {
+		t.Fatalf("no workflow-db/data under the volumes path: %v", err)
+	}
+	if mode := info.Mode().Perm(); mode&0o077 != 0 {
+		t.Fatalf("workflow-db/data is mode %o; only the node user reads it", mode)
+	}
+}

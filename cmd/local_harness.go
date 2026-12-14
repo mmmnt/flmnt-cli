@@ -54,6 +54,9 @@ func runCompose(cmd *cobra.Command, args []string) error {
 	if err := harness.WriteCertificates(volumes, secrets); err != nil {
 		return err
 	}
+	if err := harness.MakeDataDirs(volumes); err != nil {
+		return err
+	}
 	if err := harness.WriteRouterFiles(volumes); err != nil {
 		return err
 	}

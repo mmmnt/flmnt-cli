@@ -18,7 +18,8 @@ import (
 )
 
 // The harness's own certificate authority (FLMNT-ADR-013, the harness CA amendment of 2026-11-13, as amended by SL-1):
-// the CA and each store's RSA certificate (KurrentDB loads RSA only), naming the store's service and localhost. The
+// the CA, each server's RSA certificate (KurrentDB loads RSA only), naming its service and localhost, and core's client
+// certificate for the workflow engine. The
 // keychain holds every key and certificate; only the certificates are written, under the volumes path's certs/.
 
 type pemPair struct {
@@ -95,6 +96,32 @@ func mintNodeCert(ca pemPair, service string) (pemPair, error) {
 	return encodePair(der, key), nil
 }
 
+// mintClientCert is a client certificate the CA signs for commonName: client authentication alone, and no name a server
+// could answer to (FLMNT-ADR-013 amendment of 2026-12-13, E4; mmmnt/flmnt's xtask::certs::mint_client).
+func mintClientCert(ca pemPair, commonName string) (pemPair, error) {
+	caCert, caKey, err := decodePair(ca)
+	if err != nil {
+		return pemPair{}, err
+	}
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		return pemPair{}, err
+	}
+	tmpl := &x509.Certificate{
+		SerialNumber: serial(),
+		Subject:      pkix.Name{CommonName: commonName},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(certValidity),
+		KeyUsage:     x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, caCert, &key.PublicKey, caKey)
+	if err != nil {
+		return pemPair{}, err
+	}
+	return encodePair(der, key), nil
+}
+
 func serial() *big.Int {
 	n, _ := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 120))
 	return n
@@ -130,7 +157,8 @@ func decodePair(pair pemPair) (*x509.Certificate, any, error) {
 }
 
 // WriteCertificates writes the public certificates under the volumes path, on every start, so a certificate on disk is
-// always the one whose key the keychain holds: certs/ca.crt and certs/<store>/node.crt. No key is written.
+// always the one whose key the keychain holds: certs/ca.crt and certs/<service>/node.crt, core's client certificate
+// under certs/flmnt-workflow-client/. No key is written.
 func WriteCertificates(volumes string, s NodeSecrets) error {
 	files := map[string]string{filepath.Join(volumes, "certs", "ca.crt"): s.CACert}
 	for store, cert := range s.Certs {
@@ -145,4 +173,15 @@ func WriteCertificates(volumes string, s NodeSecrets) error {
 		}
 	}
 	return nil
+}
+
+// WorkflowDBData is the workflow database's data directory under the volumes path (FLMNT-ADR-013 amendment of
+// 2026-12-13).
+const WorkflowDBData = "workflow-db/data"
+
+// MakeDataDirs makes the data directories of the baseline's services that run as the node user, so the daemon never
+// makes them as root, which that user could not write: the workflow database's, mode 0700, as PostgreSQL wants its
+// data kept from everyone else. One already there is left as it is.
+func MakeDataDirs(volumes string) error {
+	return os.MkdirAll(filepath.Join(volumes, filepath.FromSlash(WorkflowDBData)), 0o700)
 }
