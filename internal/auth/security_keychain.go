@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"os/exec"
 	"strings"
 	"unicode/utf8"
@@ -25,10 +26,21 @@ const itemNotFoundExit = 44
 type securityKeyring struct {
 	service string
 	run     func(args ...string) (stdout []byte, exitCode int, err error)
+	// runInput runs security with input on its stdin: how Set writes, so the secret is on no argument list (rank 214).
+	runInput func(input []byte, args ...string) (stdout []byte, exitCode int, err error)
 }
 
 func runSecurity(args ...string) ([]byte, int, error) {
-	out, err := exec.Command(securityBin, args...).Output()
+	return runSecurityInput(nil, args...)
+}
+
+// runSecurityInput runs security with input on its stdin (none when input is nil).
+func runSecurityInput(input []byte, args ...string) ([]byte, int, error) {
+	c := exec.Command(securityBin, args...)
+	if input != nil {
+		c.Stdin = bytes.NewReader(input)
+	}
+	out, err := c.Output()
 	if err != nil {
 		var ee *exec.ExitError
 		if errors.As(err, &ee) {
@@ -40,12 +52,31 @@ func runSecurity(args ...string) ([]byte, int, error) {
 }
 
 func newSecurityKeyring() securityKeyring {
-	return securityKeyring{service: keychainService, run: runSecurity}
+	return newSecurityKeyringFor(keychainService)
 }
 
+// newSecurityKeyringFor is the macOS keychain under service, reading through argv and writing through stdin.
+func newSecurityKeyringFor(service string) securityKeyring {
+	return securityKeyring{service: service, run: runSecurity, runInput: runSecurityInput}
+}
+
+// Set writes the item through `security -i`, the command on stdin, so the secret is on no process's argument list
+// (rank 214; `add-generic-password -w <secret>` put it there for any process listing to read). The secret goes as hex
+// (-X), which no quoting can break; the service and the account are quoted for security's parser, and a line break
+// in either, which would end the command early, is refused before anything runs.
 func (s securityKeyring) Set(item keyring.Item) error {
-	_, _, err := s.run("add-generic-password", "-U", "-s", s.service, "-a", item.Key, "-w", string(item.Data))
+	if strings.ContainsAny(s.service+item.Key, "\r\n") {
+		return fmt.Errorf("a keychain service or account holds a line break, so it cannot be written through security -i")
+	}
+	line := fmt.Sprintf("add-generic-password -U -s %s -a %s -X %s\n", securityQuote(s.service), securityQuote(item.Key), securityQuote(hex.EncodeToString(item.Data)))
+	_, _, err := s.runInput([]byte(line), "-i")
 	return err
+}
+
+// securityQuote is v as one argument of security's interactive parser: double-quoted, with a quote or a backslash
+// escaped.
+func securityQuote(v string) string {
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(v) + `"`
 }
 
 func (s securityKeyring) Get(key string) (keyring.Item, error) {

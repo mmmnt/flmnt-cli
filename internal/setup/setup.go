@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+
+	"github.com/mmmnt/flmnt-cli/v2/internal/home"
 )
 
 type Config struct {
@@ -86,8 +88,20 @@ type hookMatcher struct {
 	Hooks   []hookEntry `json:"hooks"`
 }
 
-// hookScriptsRel is where the bundled .sh nudges/gates land, referenced via $CLAUDE_PROJECT_DIR.
-const hookScriptsRel = ".claude/flmnt-hooks"
+// legacyHookScriptsRel is where setup wrote the bundled .sh nudges/gates in each checkout before G-2 (flmnt decision
+// ac216ce8): a rerun removes its own scripts from there and recognises the hooks that named them.
+const legacyHookScriptsRel = ".claude/flmnt-hooks"
+
+// HookScriptsDir is where setup writes the bundled .sh nudges/gates, once per machine (G-2, flmnt decision ac216ce8;
+// "anything flmnt generates is scoped to ~/.flmnt/", bd77fa7c): ~/.flmnt/hooks. Every checkout's settings name them
+// there by absolute path, so a newer CLI's setup updates the hooks for all of them.
+func HookScriptsDir() (string, error) {
+	dir, err := home.Dir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "hooks"), nil
+}
 
 // kitTools is the flmnt MCP read/write surface the hook map + slash commands drive. setup grants them
 // in settings.local.json so the nudged tool calls don't each prompt for permission.
@@ -157,8 +171,11 @@ func Run(cfg Config) error {
 	if err := writeMCPJSON(dir, cfg, mcp); err != nil {
 		return fmt.Errorf("writing .mcp.json: %w", err)
 	}
-	if err := writeHookScripts(dir); err != nil {
+	if err := writeHookScripts(); err != nil {
 		return fmt.Errorf("writing hook scripts: %w", err)
+	}
+	if err := removeLegacyHookScripts(dir); err != nil {
+		return fmt.Errorf("removing the old hook scripts: %w", err)
 	}
 	if err := writeCommands(dir); err != nil {
 		return fmt.Errorf("writing slash commands: %w", err)
@@ -358,9 +375,39 @@ func writeCommands(dir string) error {
 	return writeEmbeddedDir("assets/commands", filepath.Join(dir, ".claude", "commands"), 0644)
 }
 
-// writeHookScripts materializes the embedded nudge/gate scripts into .claude/flmnt-hooks/ (executable).
-func writeHookScripts(dir string) error {
-	return writeEmbeddedDir("assets/hooks", filepath.Join(dir, hookScriptsRel), 0755)
+// writeHookScripts materializes the embedded nudge/gate scripts into ~/.flmnt/hooks/: the folder 0700, each script
+// 0755.
+func writeHookScripts() error {
+	dst, err := HookScriptsDir()
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(dst, 0o700); err != nil {
+		return err
+	}
+	if err := os.Chmod(dst, 0o700); err != nil {
+		return err
+	}
+	return writeEmbeddedDir("assets/hooks", dst, 0755)
+}
+
+// removeLegacyHookScripts takes out of the checkout's .claude/flmnt-hooks/ the files an earlier setup wrote there,
+// recognised by the embedded scripts' names, and leaves any other file. The folder goes too once it is empty.
+func removeLegacyHookScripts(dir string) error {
+	old := filepath.Join(dir, legacyHookScriptsRel)
+	entries, err := assets.ReadDir("assets/hooks")
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if err := os.Remove(filepath.Join(old, e.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+	}
+	if left, err := os.ReadDir(old); err == nil && len(left) == 0 {
+		return os.Remove(old)
+	}
+	return nil
 }
 
 func writeEmbeddedDir(srcDir, dstDir string, mode os.FileMode) error {
@@ -394,14 +441,15 @@ func orDefault(v, def string) string {
 }
 
 // buildHooks is the full automation-kit lifecycle map: cross-platform flmnt CLI commands for the
-// read/write/derive/metric/sync moments, plus the bundled .sh nudges/gates referenced via
-// $CLAUDE_PROJECT_DIR. `|| true` keeps best-effort CLI hooks from ever failing a session.
+// read/write/derive/metric/sync moments, plus the bundled .sh nudges/gates named by their
+// absolute path under ~/.flmnt/hooks. `|| true` keeps best-effort CLI hooks from ever failing a session.
 func buildHooks(cfg Config) map[string][]hookMatcher {
 	brief := orDefault(cfg.BriefCmd, "flmnt brief")
 	gate := orDefault(cfg.GateCmd, "flmnt gate")
 	derive := orDefault(cfg.DeriveCmd, "flmnt derive --hook")
+	scripts, _ := HookScriptsDir()
 	script := func(name string) hookEntry {
-		return hookEntry{Type: "command", Command: fmt.Sprintf("\"$CLAUDE_PROJECT_DIR/%s/%s\"", hookScriptsRel, name)}
+		return hookEntry{Type: "command", Command: `"` + filepath.Join(scripts, name) + `"`}
 	}
 	cmd := func(c string) hookEntry { return hookEntry{Type: "command", Command: c} }
 	// The corpus refresh is wired only for a repo that HAS a corpus. Wiring it everywhere would add a
@@ -452,7 +500,7 @@ func mergeHooks(path string, existing any, cfg Config) (map[string]any, error) {
 		}
 	}
 	isKit := func(command string) bool {
-		if owned[command] || strings.Contains(command, hookScriptsRel+"/") {
+		if owned[command] || strings.Contains(command, legacyHookScriptsRel+"/") {
 			return true
 		}
 		args, ok := flmntArgs(command)

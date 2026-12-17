@@ -22,6 +22,9 @@ type Auth struct {
 	// NodeLevel asks for the token naming no workspace (FW-2, flmnt decision baf7315c): core signs it node:host and
 	// workspaces:all alone, enough for the workspace registry's commands and list on a node that may hold none.
 	NodeLevel bool
+	// Client is the tool name the host url declares, from which core derives the client id the token names: the CLI's
+	// own (flmnt-cli) when empty; `flmnt token` asks for flmnt-app's (rank 213, flmnt decision ac216ce8).
+	Client string
 }
 
 // cliClient is the client name the CLI's host url declares; core derives the CLI's client id from it (SQ-1).
@@ -45,7 +48,11 @@ func NewAuthenticated(endpoint string, a Auth) (*Client, error) {
 
 // issueToken asks core for this operation's connection token.
 func (c *Client) issueToken() (string, error) {
-	target := "/h/" + c.auth.Credential + "/mcp?client=" + cliClient
+	client := c.auth.Client
+	if client == "" {
+		client = cliClient
+	}
+	target := "/h/" + c.auth.Credential + "/mcp?client=" + url.QueryEscape(client)
 	switch {
 	case c.auth.NodeLevel:
 	case c.auth.Workspace == "":
@@ -60,6 +67,15 @@ func (c *Client) issueToken() (string, error) {
 	}
 	err := apiclient.New(c.Endpoint, "").Query(docIssueConnectionToken, map[string]any{"t": target, "h": map[string]string{"Host": c.auth.Host}}, &out)
 	return out.IssueConnectionToken.Token, err
+}
+
+// IssueToken asks core for one connection token, sixty seconds long, for the client, workspace or node level this
+// client was built with (rank 213).
+func (c *Client) IssueToken() (string, error) {
+	if c.auth == nil {
+		return "", errors.New("no host credential to issue a connection token with")
+	}
+	return c.issueToken()
 }
 
 // UseWorkspace makes id the workspace the following operations' tokens name: an operation's own workspace, once a

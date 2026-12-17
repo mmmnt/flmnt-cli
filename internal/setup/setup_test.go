@@ -47,7 +47,8 @@ func TestRunInstallsCommandsHooksAndFullMap(t *testing.T) {
 	}
 
 	// Hook scripts written + executable.
-	gate := filepath.Join(dir, hookScriptsRel, "causal-ref-gate.sh")
+	scripts, _ := HookScriptsDir()
+	gate := filepath.Join(scripts, "causal-ref-gate.sh")
 	fi, err := os.Stat(gate)
 	if err != nil {
 		t.Fatalf("causal-ref-gate.sh missing: %v", err)
@@ -771,7 +772,7 @@ func TestRunReplacesTheKitHooksAnEarlierRunWroteFromAnotherBinaryPath(t *testing
 	if count(ss, "/old/bin/flmnt session-start") != 0 || count(ss, "/old/bin/flmnt brief") != 0 || count(ss, "/new/bin/flmnt session-start") != 1 {
 		t.Fatalf("SessionStart = %v", ss)
 	}
-	if count(ups, "/old/bin/flmnt gate") != 0 || count(ups, `"$CLAUDE_PROJECT_DIR/.claude/flmnt-hooks/plan-detection.sh"`) != 1 {
+	if count(ups, "/old/bin/flmnt gate") != 0 || count(ups, `"$CLAUDE_PROJECT_DIR/.claude/flmnt-hooks/plan-detection.sh"`) != 0 || count(ups, `"`+filepath.Join(mustHookScriptsDir(t), "plan-detection.sh")+`"`) != 1 {
 		t.Fatalf("UserPromptSubmit = %v", ups)
 	}
 }
@@ -844,13 +845,14 @@ func writtenFiles(t *testing.T, dir string) []string {
 	for _, name := range []string{ProjectConfigFile, ".mcp.json", filepath.Join(".claude", "settings.local.json")} {
 		out = append(out, filepath.Join(dir, name))
 	}
-	for _, sub := range []string{filepath.Join(".claude", "commands"), hookScriptsRel} {
-		entries, err := os.ReadDir(filepath.Join(dir, sub))
+	scripts, _ := HookScriptsDir()
+	for _, sub := range []string{filepath.Join(dir, ".claude", "commands"), scripts} {
+		entries, err := os.ReadDir(sub)
 		if err != nil {
 			t.Fatal(err)
 		}
 		for _, e := range entries {
-			out = append(out, filepath.Join(dir, sub, e.Name()))
+			out = append(out, filepath.Join(sub, e.Name()))
 		}
 	}
 	return out
