@@ -30,16 +30,12 @@ type Error struct {
 func (e *Error) Error() string { return e.Code + ": " + e.Message }
 
 // Approval is what a code is waiting for (SPEC-LOCAL-002): an authorization names the client and its
-// redirect URI, a device code names the device's client id. It carries a sub only when the code was
-// claimed from another machine.
+// redirect URI, a device code names the device's client id.
 type Approval struct {
 	Kind        string `json:"kind"`
 	ClientID    string `json:"client_id"`
 	ClientName  string `json:"client_name"`
 	RedirectURI string `json:"redirect_uri"`
-	// ClaimedSub is the identity a dialer on another machine bound to the code (SPEC-LOCAL-007);
-	// the approval then keeps it, so the prompt names it.
-	ClaimedSub string `json:"claimed_sub,omitempty"`
 }
 
 // Pending asks GET /local/pending/<code>.
@@ -57,7 +53,7 @@ func Pending(baseURL, code string) (Approval, error) {
 
 // Decode reads a 2xx body into out, or turns the broker's {code, message} refusal into an *Error.
 // A body that is not the contract's is reported with its status and text so a proxy page or a crash
-// is never mistaken for a refusal. The public claim client (localclaim) reads the same contract.
+// is never mistaken for a refusal.
 func Decode(resp *http.Response, out any) error {
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(resp.Body)
