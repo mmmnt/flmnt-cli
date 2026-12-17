@@ -17,7 +17,8 @@ var setupCmd = &cobra.Command{
 	Long: "Installs the flmnt automation kit: a direct flmnt entry in .mcp.json (use --proxy for the\n" +
 		"local-proxy entry instead), the full lifecycle hook map + flmnt MCP tool permissions in\n" +
 		".claude/settings.local.json, the slash-command catalog in .claude/commands/, and the nudge/gate\n" +
-		"scripts in .claude/flmnt-hooks/. SessionStart runs `flmnt session-start`, which makes sure the\n" +
+		"scripts, once per machine, in ~/.flmnt/hooks/ (named there by absolute path; setup removes its own old\n" +
+		"copies from .claude/flmnt-hooks/). SessionStart runs `flmnt session-start`, which makes sure the\n" +
 		"session's keyframe stream exists and names it; UserPromptSubmit runs `flmnt gate`. Hooks and\n" +
 		".mcp.json servers setup did not write are kept. Idempotent — safe to re-run.\n\n" +
 		"For a host you connected to with `flmnt connect`, give its url and no --project: setup opens this\n" +
@@ -103,7 +104,9 @@ var setupCmd = &cobra.Command{
 		fmt.Fprintf(out, "  hooks (settings.local) → SessionStart·UserPromptSubmit·PreToolUse·PostToolUse·PreCompact·SubagentStop·Stop·SessionEnd (other hooks kept)\n")
 		fmt.Fprintf(out, "  session keyframe       → SessionStart runs `flmnt session-start`, UserPromptSubmit runs `flmnt gate`\n")
 		fmt.Fprintf(out, "  .claude/commands/      → %d /flmnt-* slash commands\n", setup.CommandCount())
-		fmt.Fprintf(out, "  .claude/flmnt-hooks/   → nudge + causal-ref-gate scripts\n")
+		if scripts, err := setup.HookScriptsDir(); err == nil {
+			fmt.Fprintf(out, "  %s → nudge + causal-ref-gate scripts (shared by every checkout)\n", scripts)
+		}
 		fmt.Fprintf(out, "  permissions            → flmnt MCP tools granted\n")
 		return nil
 	},
