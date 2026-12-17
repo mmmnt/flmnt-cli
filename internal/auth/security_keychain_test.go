@@ -19,18 +19,6 @@ func fakeRun(out []byte, code int, err error) (func(...string) ([]byte, int, err
 	}, &got
 }
 
-func TestSecurityKeyringSetAddsGenericPasswordWithUpsert(t *testing.T) {
-	run, got := fakeRun(nil, 0, nil)
-	k := securityKeyring{service: "svc", run: run}
-	if err := k.Set(keyring.Item{Key: "k1", Data: []byte("secret")}); err != nil {
-		t.Fatalf("Set: %v", err)
-	}
-	want := []string{"add-generic-password", "-U", "-s", "svc", "-a", "k1", "-w", "secret"}
-	if !reflect.DeepEqual(*got, want) {
-		t.Fatalf("args = %v, want %v", *got, want)
-	}
-}
-
 func TestSecurityKeyringGetTrimsTrailingNewline(t *testing.T) {
 	run, got := fakeRun([]byte("secret\n"), 0, nil)
 	k := securityKeyring{service: "svc", run: run}

@@ -30,7 +30,7 @@ func identityKeychainConfig() keyring.Config {
 // that is the token path too, else the platform backend keyring.Open selects, never the tokens' items.
 var OpenIdentityRing = func() (keyring.Keyring, error) {
 	if usingSecurityKeychain() {
-		return securityKeyring{service: identityService, run: runSecurity}, nil
+		return newSecurityKeyringFor(identityService), nil
 	}
 	return keyring.Open(identityKeychainConfig())
 }
