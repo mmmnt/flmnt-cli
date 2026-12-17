@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/mmmnt/flmnt-cli/v2/internal/corpus"
+	"github.com/mmmnt/flmnt-cli/v2/internal/home"
 	"github.com/spf13/cobra"
 )
 
@@ -59,7 +60,10 @@ func renderCorpus(cmd *cobra.Command) error {
 		return fmt.Errorf("%s holds no DOC-NODE entry, so there is no document to render", streamID)
 	}
 
-	out, _ := cmd.Flags().GetString("out")
+	out, err := corpusOut(cmd, project)
+	if err != nil {
+		return err
+	}
 	if _, err := corpus.Write(out, report); err != nil {
 		return err
 	}
@@ -102,7 +106,28 @@ func corpusSummary(dir string, r corpus.Report, stray []string) string {
 func init() {
 	corpusCmd.Flags().String("server-url", "", "flmnt server URL (default: login config / FLMNT_SERVER_URL)")
 	corpusCmd.Flags().String("project", "", "workspace name or id whose doctrine stream to render (default: this repo's own setting)")
-	corpusCmd.Flags().String("out", "training", "directory to write the documents into")
+	corpusCmd.Flags().String("out", "", "directory to write the documents into (default ~/.flmnt/corpus/<workspace>)")
 	corpusCmd.Flags().Bool("hook", false, "SessionStart mode: refresh silently and never fail a session start")
 	rootCmd.AddCommand(corpusCmd)
+}
+
+// corpusOut is where the documents go: --out when given, else ~/.flmnt/corpus/<workspace> (G-1, flmnt decision
+// ac216ce8; "anything flmnt generates is scoped to ~/.flmnt/", bd77fa7c), made at 0700. A workspace that cannot name
+// one folder is refused before anything is written.
+func corpusOut(cmd *cobra.Command, project string) (string, error) {
+	if out, _ := cmd.Flags().GetString("out"); out != "" {
+		return out, nil
+	}
+	if project == "." || project == ".." || strings.ContainsAny(project, `/\`) {
+		return "", fmt.Errorf("workspace %q cannot name a folder under ~/.flmnt/corpus; pass its id, or --out <dir>", project)
+	}
+	dir, err := home.Dir()
+	if err != nil {
+		return "", err
+	}
+	out := filepath.Join(dir, "corpus", project)
+	if err := os.MkdirAll(out, 0o700); err != nil {
+		return "", err
+	}
+	return out, os.Chmod(out, 0o700)
 }

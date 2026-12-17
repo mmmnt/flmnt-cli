@@ -12,7 +12,7 @@ func corpusTestCmd() *cobra.Command {
 	c.Flags().String("server-url", "", "")
 	c.Flags().String("remote-url", "", "")
 	c.Flags().String("project", "", "")
-	c.Flags().String("out", "training", "")
+	c.Flags().String("out", "", "")
 	c.Flags().Bool("hook", false, "")
 	return c
 }

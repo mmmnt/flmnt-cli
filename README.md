@@ -363,9 +363,10 @@ flmnt record-supersession --content <c> --supersedes <id>  # replace a decision 
 flmnt record-attestation --kind <k> --note <n>             # ContextAttestation metric
 
 # Doctrine as markdown (generated — never hand-maintained)
-flmnt corpus --out training       # render the workspace's DOC-NODE documents from its domain stream
+flmnt corpus                     # render the workspace's DOC-NODE documents from its domain stream into ~/.flmnt/corpus/<workspace id> (0700)
+flmnt corpus --out training       # …into a folder you name instead
 flmnt corpus --project platform --out training   # …from another workspace you can reach
-flmnt corpus --hook --project platform            # SessionStart: refresh silently, never fail a start (FLMNT_NOT_CONNECTED on stderr when no flmnt answers or its endpoint answers with an error)
+flmnt corpus --hook --project platform            # SessionStart: refresh silently into ~/.flmnt/corpus/<workspace id>, never fail a start (FLMNT_NOT_CONNECTED on stderr when no flmnt answers or its endpoint answers with an error)
 
 # Utilities
 flmnt health                     # probe the configured server's /health (local or hosted) and, locally, the local identity
