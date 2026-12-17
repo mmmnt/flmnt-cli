@@ -21,7 +21,7 @@ var logoutCmd = &cobra.Command{
 	Use:   "logout",
 	Short: "Sign out: clear the session and every stored token; the local identity stays",
 	Long: "Ends the login: the session config, every OAuth token the keychain holds for any server, and\n" +
-		"the encrypted file keyring of older builds are all removed, and the hosted refresh token is revoked\n" +
+		"the file keyring of older builds are all removed, and the hosted refresh token is revoked\n" +
 		"when the login recorded a revocation endpoint. The local identity (`flmnt login --local`'s derived\n" +
 		"sub) is who this machine is, not a login, and stays: the next `flmnt login --local` reuses it.\n" +
 		"--local ends only a local session.",

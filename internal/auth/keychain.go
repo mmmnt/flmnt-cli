@@ -155,7 +155,7 @@ func DeleteToken(projectURL string) error {
 // DeleteAllTokens removes every credential the CLI has stored, for every server it was ever logged
 // into, and returns the keys it removed. One login at a time means a logout — or a login of the
 // other kind — leaves nothing behind: not the token for a server the config no longer names, not a
-// legacy single-blob entry, not the encrypted file keyring an older build wrote. That file keyring
+// legacy single-blob entry, not the file keyring an older build wrote. That file keyring
 // under the config dir holds nothing but the CLI's tokens, so it is removed whole.
 func DeleteAllTokens() ([]string, error) {
 	ring, err := openKeyring()
@@ -207,14 +207,14 @@ func filePassword(string) (string, error) { return keychainService, nil }
 
 // describeStorage is a human phrase for where the token is persisted, given the keyring backend that
 // will actually be used. Release builds are CGO-free, so the macOS Keychain backend is compiled out
-// and the token lands in the encrypted file backend — the login output must say so, not claim the OS
+// and the token lands in the file backend, whose encryption password is public — the login output must say so, not claim the OS
 // keychain.
 func describeStorage(backend keyring.BackendType, fileDir string) string {
 	if backend == keyring.FileBackend {
-		if fileDir != "" {
-			return "an encrypted file in " + fileDir
+		if fileDir == "" {
+			fileDir = "~/.flmnt/keyring"
 		}
-		return "an encrypted file under ~/.flmnt/keyring"
+		return "a file only you can read in " + fileDir + " (mode 0600; its encryption password is in flmnt's source, so the file mode is its only protection)"
 	}
 	return "the OS keychain"
 }
