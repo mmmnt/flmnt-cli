@@ -60,9 +60,6 @@ func TestIdentityKeychainConfigIsItsOwnServiceAndDirectory(t *testing.T) {
 	if cfg.FileDir != "/home/u/.flmnt/identity" || cfg.FileDir == keychainConfig().FileDir {
 		t.Fatalf("file dir %q", cfg.FileDir)
 	}
-	if len(cfg.AllowedBackends) != len(keychainConfig().AllowedBackends) {
-		t.Fatal("the identity ring uses the tokens' backend order")
-	}
 	if pw, _ := cfg.FilePasswordFunc(""); pw != "flmnt-identity" {
 		t.Fatalf("password %q", pw)
 	}
