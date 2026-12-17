@@ -18,9 +18,10 @@ import (
 // SL-2, 2026-12-12; founder "agreed on all", flmnt decision ec637f96): a CLI build and the node it starts are tested
 // together. A fetch is always the person's `local up` (nothing cached) or `local update`.
 
-// PinnedRelease is the flmnt release tag this build is tested with: flmnt's first release, cut 2026-12-13 from flmnt main
-// ee48b00. Empty, `local up` fetches nothing and a checkout runs its own compose files.
-var PinnedRelease = "v0.1.0"
+// PinnedRelease is the flmnt release tag this build is tested with: flmnt v0.2.0, the release that carries the workflow
+// engine (FLMNT-SCAF-32) this CLI mints secrets for and judges with N5.
+// Empty, `local up` fetches nothing and a checkout runs its own compose files.
+var PinnedRelease = "v0.2.0"
 
 // ReleaseBase is where a release's files are fetched from: <ReleaseBase>/<tag>/<asset>.
 var ReleaseBase = "https://github.com/mmmnt/flmnt/releases/download"
