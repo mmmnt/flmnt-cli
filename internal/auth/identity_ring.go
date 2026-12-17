@@ -3,6 +3,8 @@ package auth
 import (
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"path/filepath"
 
 	"github.com/99designs/keyring"
@@ -55,9 +57,53 @@ var OpenIdentityRing = func() (keyring.Keyring, error) {
 		return nil, fmt.Errorf("%w (%v): the identity, the host credential and the local node's secrets are kept only in an OS keychain. "+
 			"On Linux, start a Secret Service and run the command again: log in to a desktop session (GNOME or KDE starts one), or, "+
 			"headless, run `eval \"$(dbus-launch --sh-syntax)\"` and then `gnome-keyring-daemon --unlock --components=secrets` "+
-			"(it reads the keyring's password on stdin), or enable KeePassXC's Secret Service integration", ErrNoSecretService, err)
+			"(it reads the keyring's password on stdin), or enable KeePassXC's Secret Service integration. An identity an older build kept in "+
+			"~/.flmnt/identity is moved into it then", ErrNoSecretService, err)
 	}
-	return ring, nil
+	return ring, moveLegacyIdentityFile(ring)
+}
+
+// moveLegacyIdentityFile moves what an older build kept in ~/.flmnt/identity (the file backend, under the constant
+// password) into the OS keychain, so the machine keeps its sub, its host credential and its node's secrets. An item
+// the keychain already holds is never overwritten, and its file copy stays; every item moved leaves the file, and the
+// folder goes once it is empty.
+func moveLegacyIdentityFile(ring keyring.Keyring) error {
+	cfg := identityKeychainConfig()
+	if cfg.FileDir == "" {
+		return nil
+	}
+	if _, err := os.Stat(cfg.FileDir); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	legacy, err := keyring.Open(keyring.Config{ServiceName: cfg.ServiceName, AllowedBackends: []keyring.BackendType{keyring.FileBackend}, FileDir: cfg.FileDir, FilePasswordFunc: cfg.FilePasswordFunc})
+	if err != nil {
+		return err
+	}
+	keys, err := legacy.Keys()
+	if err != nil {
+		return err
+	}
+	for _, key := range keys {
+		if _, err := ring.Get(key); err == nil {
+			continue
+		} else if !errors.Is(err, keyring.ErrKeyNotFound) {
+			return err
+		}
+		item, err := legacy.Get(key)
+		if err != nil {
+			return err
+		}
+		if err := ring.Set(keyring.Item{Key: key, Data: item.Data, Label: item.Label}); err != nil {
+			return err
+		}
+		if err := legacy.Remove(key); err != nil {
+			return err
+		}
+	}
+	if left, err := os.ReadDir(cfg.FileDir); err == nil && len(left) == 0 {
+		return os.Remove(cfg.FileDir)
+	}
+	return nil
 }
 
 // IdentityStorageDescription names where the identity is kept: always an OS keychain.
