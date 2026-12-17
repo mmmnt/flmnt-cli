@@ -1,8 +1,10 @@
 package auth
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -42,6 +44,9 @@ func identityKeychainConfig() keyring.Config {
 	}
 }
 
+// identityNotices is where a file copy that differs from the keychain's is named; a var so tests can read it.
+var identityNotices io.Writer = os.Stderr
+
 // openIdentityBackend opens the platform keyring; a var so tests never reach a real one.
 var openIdentityBackend = keyring.Open
 
@@ -65,8 +70,9 @@ var OpenIdentityRing = func() (keyring.Keyring, error) {
 
 // moveLegacyIdentityFile moves what an older build kept in ~/.flmnt/identity (the file backend, under the constant
 // password) into the OS keychain, so the machine keeps its sub, its host credential and its node's secrets. An item
-// the keychain already holds is never overwritten, and its file copy stays; every item moved leaves the file, and the
-// folder goes once it is empty.
+// the keychain already holds is never overwritten: a file copy with the same bytes is removed, and one that differs
+// stays and is named on stderr (its path and key, never its value). Every item moved leaves the file, and the folder
+// goes once it is empty.
 func moveLegacyIdentityFile(ring keyring.Keyring) error {
 	cfg := identityKeychainConfig()
 	if cfg.FileDir == "" {
@@ -84,17 +90,23 @@ func moveLegacyIdentityFile(ring keyring.Keyring) error {
 		return err
 	}
 	for _, key := range keys {
-		if _, err := ring.Get(key); err == nil {
-			continue
-		} else if !errors.Is(err, keyring.ErrKeyNotFound) {
-			return err
-		}
 		item, err := legacy.Get(key)
 		if err != nil {
 			return err
 		}
-		if err := ring.Set(keyring.Item{Key: key, Data: item.Data, Label: item.Label}); err != nil {
+		held, err := ring.Get(key)
+		switch {
+		case err == nil && bytes.Equal(held.Data, item.Data):
+			// a duplicate of what the keychain holds: the file's copy only widens exposure
+		case err == nil:
+			fmt.Fprintf(identityNotices, "flmnt: %s holds %q, which differs from the OS keychain's; the keychain's copy is in use, and the file can be inspected and deleted\n", cfg.FileDir, key)
+			continue
+		case !errors.Is(err, keyring.ErrKeyNotFound):
 			return err
+		default:
+			if err := ring.Set(keyring.Item{Key: key, Data: item.Data, Label: item.Label}); err != nil {
+				return err
+			}
 		}
 		if err := legacy.Remove(key); err != nil {
 			return err

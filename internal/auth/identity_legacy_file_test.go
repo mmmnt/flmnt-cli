@@ -1,8 +1,10 @@
 package auth
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/99designs/keyring"
@@ -55,13 +57,40 @@ func TestTheIdentityFileAnOlderBuildWroteIsMovedIntoTheOSKeychain(t *testing.T) 
 	assertGone(t, dir)
 }
 
-/* An item the OS keychain already holds is never overwritten; the file's copy is left where it is. */
-func TestTheIdentityFileNeverOverwritesWhatTheOSKeychainHolds(t *testing.T) {
+/* An item the keychain already holds with the same bytes: the file's copy is a duplicate, so it is removed. */
+func TestAFileCopyEqualToTheKeychainsIsRemoved(t *testing.T) {
+	forceLinux(t)
+	t.Setenv("HOME", t.TempDir())
+	dir := seedLegacyIdentityFile(t, map[string]string{"host-credential": "master"})
+	ring := keyring.NewArrayKeyring([]keyring.Item{{Key: "host-credential", Data: []byte("master")}})
+	stubIdentityBackend(t, ring)
+	notices := captureIdentityNotices(t)
+
+	if _, err := OpenIdentityRing(); err != nil {
+		t.Fatal(err)
+	}
+	if item, _ := ring.Get("host-credential"); string(item.Data) != "master" {
+		t.Fatalf("keychain item changed: %q", item.Data)
+	}
+	assertGone(t, dir)
+	if notices.Len() != 0 {
+		t.Fatalf("a duplicate needs no notice: %q", notices.String())
+	}
+}
+
+/*
+An item the keychain already holds with different bytes is never overwritten: the file's copy stays, and one line on
+
+	stderr names the file and the key, never the value, says the keychain's copy is in use, and that the file can be
+	inspected and deleted.
+*/
+func TestAFileCopyThatDiffersFromTheKeychainsStaysAndIsNamedOnStderr(t *testing.T) {
 	forceLinux(t)
 	t.Setenv("HOME", t.TempDir())
 	dir := seedLegacyIdentityFile(t, map[string]string{"identity": `{"sub":"local_old"}`})
 	ring := keyring.NewArrayKeyring([]keyring.Item{{Key: "identity", Data: []byte(`{"sub":"local_new"}`)}})
 	stubIdentityBackend(t, ring)
+	notices := captureIdentityNotices(t)
 
 	if _, err := OpenIdentityRing(); err != nil {
 		t.Fatal(err)
@@ -72,6 +101,29 @@ func TestTheIdentityFileNeverOverwritesWhatTheOSKeychainHolds(t *testing.T) {
 	if entries, err := readDir(dir); err != nil || len(entries) == 0 {
 		t.Fatalf("the file's copy is gone: %v %v", entries, err)
 	}
+	line := notices.String()
+	if strings.Count(line, "\n") != 1 {
+		t.Fatalf("want one line, got %q", line)
+	}
+	for _, want := range []string{dir, "identity", "keychain", "in use", "inspect", "delete"} {
+		if !strings.Contains(line, want) {
+			t.Errorf("the notice does not name %q: %q", want, line)
+		}
+	}
+	for _, secret := range []string{"local_old", "local_new"} {
+		if strings.Contains(line, secret) {
+			t.Fatalf("the notice prints a value: %q", line)
+		}
+	}
+}
+
+func captureIdentityNotices(t *testing.T) *bytes.Buffer {
+	t.Helper()
+	var b bytes.Buffer
+	orig := identityNotices
+	identityNotices = &b
+	t.Cleanup(func() { identityNotices = orig })
+	return &b
 }
 
 func readDir(dir string) ([]os.DirEntry, error) { return os.ReadDir(dir) }
