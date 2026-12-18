@@ -54,3 +54,18 @@ export function shouldInstall(version, env) {
 	}
 	return !version.includes('-dev');
 }
+
+/**
+ * Moves a file into place: a rename, or, when the rename crosses filesystems (EXDEV, as from a tmpfs /tmp on Linux),
+ * a copy and then an unlink of the source. Any other failure is thrown.
+ */
+export function moveFile(from, to, fs) {
+	try {
+		fs.renameSync(from, to);
+	} catch (err) {
+		if (err?.code !== 'EXDEV') throw err;
+		fs.copyFileSync(from, to);
+		fs.unlinkSync(from);
+	}
+}
+

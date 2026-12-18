@@ -2,17 +2,28 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
 	chmodSync,
+	copyFileSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
-	renameSync,
 	rmSync,
+	renameSync,
+	unlinkSync,
 	writeFileSync,
 } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { assetName, binaryName, checksumsURL, downloadURL, expectedChecksum, shouldInstall, target } from '../src/platform.js';
+import {
+	assetName,
+	binaryName,
+	checksumsURL,
+	downloadURL,
+	expectedChecksum,
+	moveFile,
+	shouldInstall,
+	target,
+} from '../src/platform.js';
 
 const REPO = 'mmmnt/flmnt-cli';
 
@@ -63,7 +74,7 @@ async function main() {
 		const lib = path.join(root, 'lib');
 		mkdirSync(lib, { recursive: true });
 		const dest = path.join(lib, binaryName(goos));
-		renameSync(path.join(tmp, binaryName(goos)), dest);
+		moveFile(path.join(tmp, binaryName(goos)), dest, { renameSync, copyFileSync, unlinkSync });
 		if (goos !== 'windows') {
 			chmodSync(dest, 0o755);
 		}
