@@ -23,6 +23,10 @@ var beforeLocalHarness func(t *testing.T, home string)
 // other test one of its own, so `flmnt local` never reaches the real keychain from a test.
 var ringStubbed bool
 
+// noLocalLogin, when set, runs runLocalHarness on a machine that has not run `flmnt login --local`; otherwise the
+// machine holds a local identity and a host credential, as every real `local up` of the baseline needs (D5).
+var noLocalLogin bool
+
 func runLocalHarness(t *testing.T, cfg string, args ...string) (string, string, error) {
 	t.Helper()
 	home, project, bin := t.TempDir(), t.TempDir(), t.TempDir()
@@ -35,6 +39,16 @@ func runLocalHarness(t *testing.T, cfg string, args ...string) (string, string, 
 	}
 	if beforeLocalHarness != nil {
 		beforeLocalHarness(t, home)
+	}
+	if !noLocalLogin {
+		if _, err := identity.Load(); err != nil {
+			if err := identity.Save(identity.Derive("marker", "person")); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, _, err := identity.EnsureHostCredential(); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := os.WriteFile(filepath.Join(bin, "docker"), []byte(dockerStub), 0o755); err != nil {
 		t.Fatal(err)
@@ -65,7 +79,7 @@ func TestLocalUpStartsTheStackWithTheVolumesPath(t *testing.T) {
 		t.Fatalf("local up: %v", err)
 	}
 
-	want := filepath.Join(home, ".flmnt", "volumes") + "|compose -f <project>/docker/local.yml --env-file <project>/.env.local up -d\n"
+	want := filepath.Join(home, ".flmnt", "volumes") + "|compose -f <project>/docker/local.yml --env-file <project>/.env.local up -d --wait --wait-timeout 200\n"
 	if out != want {
 		t.Fatalf("docker got\n %q\nwant\n %q", out, want)
 	}

@@ -262,3 +262,27 @@ func TestLocalUpMakesTheWorkflowDatabasesDataDirectoryUnderTheVolumesPath(t *tes
 		t.Fatalf("workflow-db/data is mode %o; only the node user reads it", mode)
 	}
 }
+
+// D1 (v2.4.0 release candidate): the stores run as their own non-root users, so their data and log directories are
+// made under the volumes path before compose runs, at 0777 as flmnt's own integration tier makes them
+// (xtask/src/integration.rs). Left to a Linux daemon they are made as root, and redis exits on "Can't open or create
+// append-only dir: Permission denied".
+func TestLocalUpMakesTheStoresDirectoriesUnderTheVolumesPathForTheirNonRootUsers(t *testing.T) {
+	volumes := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(volumes, "redis"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	composeEnv(t)
+	if _, _, err := runLocalHarness(t, `{"compose_files":["compose.yaml"],"volumes_path":"`+volumes+`"}`, "up"); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{"eventstore/data", "eventstore/logs", "neo4j/data", "neo4j/logs", "redis"} {
+		info, err := os.Stat(filepath.Join(volumes, filepath.FromSlash(dir)))
+		if err != nil || !info.IsDir() {
+			t.Fatalf("no %s under the volumes path: %v", dir, err)
+		}
+		if mode := info.Mode().Perm(); mode != 0o777 {
+			t.Fatalf("%s is mode %o, want 0777", dir, mode)
+		}
+	}
+}

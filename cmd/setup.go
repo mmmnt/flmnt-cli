@@ -21,6 +21,10 @@ var setupCmd = &cobra.Command{
 		"copies from .claude/flmnt-hooks/). SessionStart runs `flmnt session-start`, which makes sure the\n" +
 		"session's keyframe stream exists and names it; UserPromptSubmit runs `flmnt gate`. Hooks and\n" +
 		".mcp.json servers setup did not write are kept. Idempotent — safe to re-run.\n\n" +
+		"Against the flmnt node on this machine (a loopback --server-url, no --proxy), setup resolves --project and\n" +
+		"opens Claude Code's own credential for that workspace with the keychain's host credential (`flmnt login\n" +
+		"--local`), and writes the entry <host>/h/<credential>/mcp?workspace=<project_id> with .mcp.json at mode\n" +
+		"0600. It refuses a checkout whose .mcp.json git tracks, before opening anything.\n\n" +
 		"For a host you connected to with `flmnt connect`, give its url and no --project: setup opens this\n" +
 		"machine's connection for Claude Code through the host's guest connect route and writes only the\n" +
 		"flmnt-<host> entry (its credential in the url, .mcp.json mode 0600) and its tool permissions.",

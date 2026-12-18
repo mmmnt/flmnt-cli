@@ -16,13 +16,14 @@ import (
 const hostTool = "claude-code"
 
 // newHostToolClient is the door client host setup opens the tool's credential through: authenticated with the
-// keychain's host credential (HA-1), its token naming the checkout's workspace.
+// keychain's host credential (HA-1), node-level (MR-14, FW-2): openHostConnection names the workspace as its argument
+// and asks node:host alone (D2, the v2.4.0 release candidate).
 var newHostToolClient = func(cmd *cobra.Command, workspace string) (*door.Client, error) {
 	cred, err := identity.HostCredential()
 	if err != nil {
 		return nil, err
 	}
-	return door.NewAuthenticated(resolveDoorEndpoint(cmd), door.Auth{Credential: cred, Host: doorHost(cmd), Workspace: workspace})
+	return door.NewAuthenticated(resolveDoorEndpoint(cmd), door.Auth{Credential: cred, Host: doorHost(cmd), NodeLevel: true})
 }
 
 // openHostToolCredential opens Claude Code's per-tool host credential in projectID when the setup is a host's on this

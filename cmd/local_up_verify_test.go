@@ -128,7 +128,7 @@ func TestLocalUpRunsACachedBaselineAndEvidenceBundleTheReleaseKeySigned(t *testi
 	withBaseline(t, func(t *testing.T, home string) { cacheBaseline(t, home, release) })
 	composeRenders(t, "baseline")
 	out, home, err := runLocalHarness(t, "", "up")
-	want := "compose -f " + filepath.Join(home, ".flmnt", "harness", "compose.yaml") + " up -d\n"
+	want := "compose -f " + filepath.Join(home, ".flmnt", "harness", "compose.yaml") + " up -d --wait --wait-timeout 200\n"
 	if err != nil || !strings.HasSuffix(out, want) {
 		t.Fatalf("local up on a signed baseline: %q (%v), want docker %q", out, err, want)
 	}

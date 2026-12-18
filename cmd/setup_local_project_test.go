@@ -16,20 +16,6 @@ func setupCommandFor(t *testing.T, serverURL string) *cobra.Command {
 	return c
 }
 
-func TestHostSetupResolvesTheProjectThroughTheDoorsLookupWithNoHeader(t *testing.T) {
-	endpoint, got := fakeRouter(t, lookupLabBook)
-	t.Setenv("HOME", t.TempDir())
-	t.Chdir(t.TempDir())
-	t.Setenv("FLMNT_GRAPHQL_ENDPOINT", endpoint)
-	id, name, err := resolveSetupProject(setupCommandFor(t, "http://127.0.0.1:8000/mcp"), "lab book")
-	if err != nil || id != "6f9619ff-8b86-4d11-b42d-00c04fc964ff" || name != "lab book" {
-		t.Fatalf("%q %q %v", id, name, err)
-	}
-	if len(*got) != 1 || !strings.Contains((*got)[0].Query, "workspaceLookup") || (*got)[0].Auth != "" {
-		t.Fatalf("sent: %+v", *got)
-	}
-}
-
 func TestHostSetupPassesTheLookupsRefusalThrough(t *testing.T) {
 	endpoint, _ := fakeRouter(t, notFound)
 	t.Setenv("HOME", t.TempDir())

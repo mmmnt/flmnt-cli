@@ -9,13 +9,18 @@ import (
 )
 
 var connectionListCmd = doorCommand(&cobra.Command{
-	Use:   "list",
+	Use:   "list [--workspace <name or id>]",
 	Short: "List who is connected: one block per person, one row per tool",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		c, err := newDoorClient(cmd)
 		if err != nil {
 			return reportDoorError(cmd, err)
+		}
+		if w, _ := cmd.Flags().GetString("workspace"); w != "" {
+			if _, err := doorWorkspace(cmd, c, false); err != nil {
+				return reportDoorError(cmd, err)
+			}
 		}
 		list, err := c.ListConnections()
 		if err != nil {
@@ -71,5 +76,6 @@ func seen(lastSeen *string) string {
 }
 
 func init() {
+	connectionListCmd.Flags().String("workspace", "", "the workspace the connection token names (name or id; default: .flmnt.json project_id)")
 	connectionCmd.AddCommand(connectionListCmd)
 }
