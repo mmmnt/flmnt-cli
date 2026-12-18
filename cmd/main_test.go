@@ -21,7 +21,7 @@ var errRealStore = errors.New("test: the real token store, identity ring and bro
 // token again (flmnt 78e9695d), and sync's local side mints one from the identity when the keychain
 // holds none, so an unstubbed test would otherwise read the real keychain and identity, run a real
 // device grant against a running harness, and store its token. HOME is a temporary directory, the
-// identity ring is in memory, and the token store, discovery, the device grant and the harness's
+// identity ring and the token ring are in memory, and the token store, discovery, the device grant and the harness's
 // admin listener refuse; a test that needs any of them stubs it itself.
 func TestMain(m *testing.M) {
 	home, err := os.MkdirTemp("", "flmnt-cmd-test-home-")
@@ -31,6 +31,8 @@ func TestMain(m *testing.M) {
 	_ = os.Setenv("HOME", home)
 	ring := keyring.NewArrayKeyring(nil)
 	identity.OpenRing = func() (keyring.Keyring, error) { return ring, nil }
+	tokens := keyring.NewArrayKeyring(nil)
+	auth.OpenTokenRing = func() (keyring.Keyring, error) { return tokens, nil }
 	authHeaderLoadToken = func(string) (auth.TokenSet, error) { return auth.TokenSet{}, auth.ErrNotFound }
 	authHeaderStoreToken = func(string, auth.TokenSet) error { return errRealStore }
 	loginStoreToken = func(string, auth.TokenSet) error { return errRealStore }
