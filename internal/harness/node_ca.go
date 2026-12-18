@@ -179,9 +179,26 @@ func WriteCertificates(volumes string, s NodeSecrets) error {
 // 2026-12-13).
 const WorkflowDBData = "workflow-db/data"
 
-// MakeDataDirs makes the data directories of the baseline's services that run as the node user, so the daemon never
-// makes them as root, which that user could not write: the workflow database's, mode 0700, as PostgreSQL wants its
-// data kept from everyone else. One already there is left as it is.
+// StoreDirs are the stores' data and log directories under the volumes path. Each store runs as its own non-root
+// user, so each is made at 0777, as flmnt's integration tier makes them (xtask/src/integration.rs): a Linux daemon
+// would make a missing one as root, which the store cannot write (D1, the v2.4.0 release candidate).
+var StoreDirs = []string{"eventstore/data", "eventstore/logs", "neo4j/data", "neo4j/logs", "redis"}
+
+// MakeDataDirs makes the data directories of the baseline's services before compose runs, so the daemon never makes
+// them as root: the workflow database's, which runs as the node user, mode 0700, as PostgreSQL wants its data kept from
+// everyone else (one already there is left as it is), and the stores', 0777 (StoreDirs).
 func MakeDataDirs(volumes string) error {
-	return os.MkdirAll(filepath.Join(volumes, filepath.FromSlash(WorkflowDBData)), 0o700)
+	if err := os.MkdirAll(filepath.Join(volumes, filepath.FromSlash(WorkflowDBData)), 0o700); err != nil {
+		return err
+	}
+	for _, dir := range StoreDirs {
+		path := filepath.Join(volumes, filepath.FromSlash(dir))
+		if err := os.MkdirAll(path, 0o777); err != nil {
+			return err
+		}
+		if err := os.Chmod(path, 0o777); err != nil {
+			return fmt.Errorf("%s: %w (a directory a store cannot write; remove it, or give it back to this user, and run this again)", path, err)
+		}
+	}
+	return nil
 }

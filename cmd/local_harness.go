@@ -117,7 +117,9 @@ var localUpCmd = &cobra.Command{
 		"certificate) are minted once into the OS keychain. Every local command hands them, with the node's local\n" +
 		"identity and the host credential's hash, to the docker compose process alone, as FLMNT_SECRET_ variables;\n" +
 		"none is written to a file. Only the public certificates are written, under certs/ in the volumes path,\n" +
-		"and the workflow database's data directory is made there (workflow-db/data, 0700).\n\n" +
+		"and the data directories are made there before compose runs, so a Linux daemon never makes them as root: the\n" +
+		"workflow database's (workflow-db/data, 0700) and the stores' (eventstore/data, eventstore/logs, neo4j/data,\n" +
+		"neo4j/logs and redis, 0777, since each store runs as its own non-root user).\n\n" +
 		"The baseline needs Docker Engine 28 or later, since the workflow engine's health check mounts an image;\n" +
 		"an older daemon, or one that does not answer, is refused before anything runs.",
 	Args: cobra.NoArgs,
