@@ -79,7 +79,7 @@ func TestLocalUpStartsTheStackWithTheVolumesPath(t *testing.T) {
 		t.Fatalf("local up: %v", err)
 	}
 
-	want := filepath.Join(home, ".flmnt", "volumes") + "|compose -f <project>/docker/local.yml --env-file <project>/.env.local up -d\n"
+	want := filepath.Join(home, ".flmnt", "volumes") + "|compose -f <project>/docker/local.yml --env-file <project>/.env.local up -d --wait\n"
 	if out != want {
 		t.Fatalf("docker got\n %q\nwant\n %q", out, want)
 	}

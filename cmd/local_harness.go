@@ -126,9 +126,12 @@ var localUpCmd = &cobra.Command{
 		"The baseline needs Docker Engine 28 or later, since the workflow engine's health check mounts an image;\n" +
 		"an older daemon, or one that does not answer, is refused before anything runs. It also needs this machine's\n" +
 		"local identity and host credential, which `flmnt login --local` makes: without them it is refused before\n" +
-		"anything runs, naming that step.",
+		"anything runs, naming that step.\n\n" +
+		"It returns once every service is healthy (one with no health check: running; a one-shot job: finished),\n" +
+		"through docker compose up --wait, with no timeout of its own: each service's declared health check bounds\n" +
+		"the wait, and a service that turns unhealthy or exits fails it.",
 	Args: cobra.NoArgs,
-	RunE: func(cmd *cobra.Command, _ []string) error { return runCompose(cmd, []string{"up", "-d"}) },
+	RunE: func(cmd *cobra.Command, _ []string) error { return runCompose(cmd, []string{"up", "-d", "--wait"}) },
 }
 
 var localDownCmd = &cobra.Command{
