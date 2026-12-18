@@ -140,6 +140,9 @@ func reportDoorError(cmd *cobra.Command, err error) error {
 		} else {
 			fmt.Fprint(w, line.String())
 		}
+	case errors.Is(err, door.ErrNoWorkspace):
+		err = fmt.Errorf("%w: %s", err, noWorkspaceRemedy(cmd))
+		fallthrough
 	default:
 		if wantsJSON(cmd) {
 			_ = printJSON(w, map[string]any{"error": err.Error()})
@@ -186,4 +189,14 @@ func doorWorkspace(cmd *cobra.Command, c *door.Client, allowDefault bool) (door.
 	}
 	c.UseWorkspace(ws.ID)
 	return ws, nil
+}
+
+// noWorkspaceRemedy names how to give cmd a workspace with the flags it has: --workspace where it takes one, and
+// always the checkout's project_id (D3, the v2.4.0 release candidate: `connection list` named a --workspace it lacked).
+func noWorkspaceRemedy(cmd *cobra.Command) string {
+	declare := "declare project_id in .flmnt.json (`flmnt setup --project <name or id>`)"
+	if cmd.Flags().Lookup("workspace") != nil {
+		return "pass --workspace <name or id>, or " + declare
+	}
+	return declare
 }

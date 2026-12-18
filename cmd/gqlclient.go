@@ -41,7 +41,11 @@ func resolveGraphQLEndpointFor(cmd *cobra.Command, serverURL string) string {
 func graphQLClientFor(cmd *cobra.Command, serverURL string) (*apiclient.Client, error) {
 	endpoint := resolveGraphQLEndpointFor(cmd, serverURL)
 	if endpoint == "" {
-		return nil, fmt.Errorf("no GraphQL endpoint: pass --graphql-endpoint, set FILAMENT_GRAPHQL_ENDPOINT, or a server URL")
+		remedy := "set FILAMENT_GRAPHQL_ENDPOINT, or a server URL"
+		if cmd.Flags().Lookup("graphql-endpoint") != nil {
+			remedy = "pass --graphql-endpoint, " + remedy
+		}
+		return nil, fmt.Errorf("no GraphQL endpoint: %s", remedy)
 	}
 	token := strings.TrimPrefix(bestEffortBearer(cmd, serverURL), "Bearer ")
 	return apiclient.New(endpoint, token), nil

@@ -1,14 +1,9 @@
 package cmd
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
-
-// noProjectID removes the checkout's .flmnt.json, so nothing but --workspace names a workspace.
-func noProjectID(dir string) { _ = os.Remove(filepath.Join(dir, ".flmnt.json")) }
 
 /*
 D3 (the v2.4.0 release candidate): `connection invite --workspace <name>` in a checkout that declares no project_id
@@ -19,7 +14,7 @@ D3 (the v2.4.0 release candidate): `connection invite --workspace <name>` in a c
 */
 func TestInviteResolvesAWorkspaceNameWithNoProjectIDDeclared(t *testing.T) {
 	endpoint, _ := fakeRouter(t, lookupLabBook, inviteMinted)
-	out, stderr, err := runDoorVerbWith(t, noProjectID, "", "connection", "invite", "--workspace", "lab book", "--graphql-endpoint", endpoint)
+	out, stderr, err := runDoorVerbWith(t, noCheckout, "", "connection", "invite", "--workspace", "lab book", "--graphql-endpoint", endpoint)
 	if err != nil {
 		t.Fatalf("%v: %s", err, stderr)
 	}

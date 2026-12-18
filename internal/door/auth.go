@@ -33,8 +33,9 @@ const cliClient = "flmnt-cli"
 var docIssueConnectionToken = register("issueConnectionToken",
 	`mutation ($t: String!, $h: JSON!) { issueConnectionToken(target: $t, headers: $h) { token } }`)
 
-// ErrNoWorkspace: the token's url needs a workspace id, and none was given or declared.
-var ErrNoWorkspace = errors.New("no workspace for the connection token: pass --workspace <id>, or declare project_id in .flmnt.json")
+// ErrNoWorkspace: the token's url needs a workspace id, and none was given or declared. The remedy is the command's
+// to name, from the flags it has.
+var ErrNoWorkspace = errors.New("no workspace for the connection token")
 
 // NewAuthenticated builds a client that issues a connection token before each operation.
 func NewAuthenticated(endpoint string, a Auth) (*Client, error) {
