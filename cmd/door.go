@@ -7,7 +7,6 @@ import (
 	"io"
 	"net/url"
 	"regexp"
-	"strings"
 
 	"github.com/mmmnt/flmnt-cli/v2/internal/apiclient"
 	"github.com/mmmnt/flmnt-cli/v2/internal/door"
@@ -51,11 +50,11 @@ var newDoorClient = func(cmd *cobra.Command) (*door.Client, error) {
 	return door.NewAuthenticated(resolveDoorEndpoint(cmd), door.Auth{Credential: cred, Host: doorHost(cmd), Workspace: tokenWorkspace(cmd)})
 }
 
-// newSetupLookupClient is the client host `setup` resolves --project through, as before MR-19: host setup's own
-// change waits on the per-tool host credential amendment (HOST-AUTH.md, PT).
-var newSetupLookupClient = func(cmd *cobra.Command) (*door.Client, error) {
-	return door.New(resolveDoorEndpoint(cmd), doorToken(cmd))
-}
+// newSetupLookupClient is the client host `setup` resolves --project through: node-level, with the keychain's host
+// credential, as the workspace verbs' (MR-14, FW-2; FLMNT-ADR-011 as amended 2026-12-12). It never sends the token
+// `flmnt login --local` once stored: a node serves no OAuth discovery and its MCP admits only /h/<credential> (D2,
+// the v2.4.0 release candidate).
+var newSetupLookupClient = func(cmd *cobra.Command) (*door.Client, error) { return newNodeDoorClient(cmd) }
 
 // doorHost is the loopback host:port the CLI's host url is addressed to: the loopback server's, else the MCP's
 // published 127.0.0.1:8000. A credential resolves from anywhere (rule 2); a loopback Host keeps the request clear of
@@ -80,17 +79,6 @@ func tokenWorkspace(cmd *cobra.Command) string {
 		return pc.ProjectID
 	}
 	return ""
-}
-
-// doorToken is the harness token the door verbs send: the one `flmnt login --local` stored under the
-// session's loopback server URL, read through bestEffortBearer like every other loopback command's
-// (flmnt 78e9695d). A hosted session's token is never sent to the door, and with no session nothing is.
-func doorToken(cmd *cobra.Command) string {
-	serverURL := resolveAuthServerURL(cmd)
-	if !httpx.IsLoopback(serverURL) {
-		return ""
-	}
-	return strings.TrimPrefix(bestEffortBearer(cmd, serverURL), "Bearer ")
 }
 
 // doorCommand marks a door verb: its errors are rendered by the verb, and it takes --json,
