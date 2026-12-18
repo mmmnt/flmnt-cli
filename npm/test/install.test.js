@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { moveFile } from '../src/platform.js';
+import { moveFile, missingBinaryMessage } from '../src/platform.js';
 
 // fakeFS records what moveFile asks of the filesystem; renameError, when set, is what rename throws.
 function fakeFS(renameError) {
@@ -42,3 +42,9 @@ describe('moveFile', () => {
 	});
 });
 
+describe('missingBinaryMessage', () => {
+	// v2.4.1: npm 12 blocks a dependency's install scripts unless allowed, so a bare reinstall leaves the binary missing
+	it('names the reinstall that allows the install script', () => {
+		expect(missingBinaryMessage()).toContain('npm install -g @mmmnt/flmnt --allow-scripts=@mmmnt/flmnt');
+	});
+});

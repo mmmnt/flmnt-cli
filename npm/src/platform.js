@@ -69,3 +69,13 @@ export function moveFile(from, to, fs) {
 	}
 }
 
+/**
+ * The shim's message when the binary is missing: the binary is downloaded by the package's install script, which npm 12
+ * blocks for a package not named in allow-scripts, so the remedy is the reinstall that allows it.
+ */
+export function missingBinaryMessage() {
+	return (
+		'flmnt binary not found: it is downloaded by this package\'s install script, which npm 12 and later block unless ' +
+		'the package is allowed. Reinstall with `npm install -g @mmmnt/flmnt --allow-scripts=@mmmnt/flmnt`.'
+	);
+}
