@@ -76,7 +76,11 @@
         "flmnt-redis",
         "flmnt-workflow-db",
         "flmnt-workflow-db-tls-key",
-        "flmnt-workflow-tls-key"
+        "flmnt-workflow-tls-key",
+        "flmnt-eventstore-core",
+        "flmnt-eventstore-engine",
+        "flmnt-redis-core",
+        "flmnt-redis-engine"
       ],
       "additionalProperties": {
         "description": "A secret a checkout adds: from a file (N5 bounds it to the volumes path and the checkout) or from the environment, never written into the file.",
@@ -107,6 +111,18 @@
           "$ref": "#/$defs/ownSecret"
         },
         "flmnt-redis": {
+          "$ref": "#/$defs/ownSecret"
+        },
+        "flmnt-eventstore-core": {
+          "$ref": "#/$defs/ownSecret"
+        },
+        "flmnt-eventstore-engine": {
+          "$ref": "#/$defs/ownSecret"
+        },
+        "flmnt-redis-core": {
+          "$ref": "#/$defs/ownSecret"
+        },
+        "flmnt-redis-engine": {
           "$ref": "#/$defs/ownSecret"
         },
         "flmnt-local-identity": {
@@ -186,7 +202,7 @@
                   "source"
                 ]
               },
-              "description": "the store's credential and its TLS key, each a secret (ADR-013 N2 and the harness CA amendment, as amended 2026-12-12, SL-1)",
+              "description": "the store's credential and its TLS key, each a secret (ADR-013 N2 and the harness CA amendment, as amended 2026-12-12, SL-1); and core's and engine's own users' passwords, flmnt-eventstore-core and flmnt-eventstore-engine, from which the store creates their users (N3 as amended 2026-12-16; founder, SQ-1, flmnt decision 7a7c24b4)",
               "allOf": [
                 {
                   "contains": {
@@ -207,6 +223,32 @@
                     "properties": {
                       "source": {
                         "const": "flmnt-eventstore-tls-key"
+                      }
+                    },
+                    "required": [
+                      "source"
+                    ]
+                  }
+                },
+                {
+                  "contains": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "const": "flmnt-eventstore-core"
+                      }
+                    },
+                    "required": [
+                      "source"
+                    ]
+                  }
+                },
+                {
+                  "contains": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "const": "flmnt-eventstore-engine"
                       }
                     },
                     "required": [
@@ -340,7 +382,7 @@
                   "source"
                 ]
               },
-              "description": "the store's credential and its TLS key, each a secret (ADR-013 N2 and the harness CA amendment, as amended 2026-12-12, SL-1)",
+              "description": "the store's credential and its TLS key, each a secret (ADR-013 N2 and the harness CA amendment, as amended 2026-12-12, SL-1); and core's and engine's own users' passwords, flmnt-redis-core and flmnt-redis-engine, from which the store creates their users (N3 as amended 2026-12-16; founder, SQ-1, flmnt decision 7a7c24b4)",
               "allOf": [
                 {
                   "contains": {
@@ -361,6 +403,32 @@
                     "properties": {
                       "source": {
                         "const": "flmnt-redis-tls-key"
+                      }
+                    },
+                    "required": [
+                      "source"
+                    ]
+                  }
+                },
+                {
+                  "contains": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "const": "flmnt-redis-core"
+                      }
+                    },
+                    "required": [
+                      "source"
+                    ]
+                  }
+                },
+                {
+                  "contains": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "const": "flmnt-redis-engine"
                       }
                     },
                     "required": [
@@ -797,6 +865,30 @@
                   "description": "core does not start before its engine is healthy (E2)"
                 }
               }
+            },
+            "environment": {
+              "description": "its own user at the event store and at the cache, flmnt-core, each with its own secret from the holder, never the store's admin, the cache's default user or flmnt-engine's (FLMNT-ADR-013 N3 as amended 2026-12-16; founder, SQ-1, flmnt decision 7a7c24b4). This separates the two services' credentials, not their privileges: at the event store both users are in $admins, since both read $all",
+              "type": "object",
+              "required": [
+                "FLMNT_LOG_USER",
+                "FLMNT_LOG_PASSWORD_FILE",
+                "FLMNT_CACHE_USER",
+                "FLMNT_CACHE_PASSWORD_FILE"
+              ],
+              "properties": {
+                "FLMNT_LOG_USER": {
+                  "const": "flmnt-core"
+                },
+                "FLMNT_LOG_PASSWORD_FILE": {
+                  "const": "/run/secrets/flmnt-eventstore-core"
+                },
+                "FLMNT_CACHE_USER": {
+                  "const": "flmnt-core"
+                },
+                "FLMNT_CACHE_PASSWORD_FILE": {
+                  "const": "/run/secrets/flmnt-redis-core"
+                }
+              }
             }
           },
           "not": {
@@ -817,7 +909,8 @@
             "networks",
             "expose",
             "volumes",
-            "depends_on"
+            "depends_on",
+            "environment"
           ]
         },
         "flmnt-engine": {
@@ -924,6 +1017,30 @@
                   }
                 }
               }
+            },
+            "environment": {
+              "description": "its own user at the event store and at the cache, flmnt-engine, each with its own secret from the holder, never the store's admin, the cache's default user or flmnt-core's (FLMNT-ADR-013 N3 as amended 2026-12-16; founder, SQ-1, flmnt decision 7a7c24b4). This separates the two services' credentials, not their privileges: at the event store both users are in $admins, since both read $all",
+              "type": "object",
+              "required": [
+                "FLMNT_LOG_USER",
+                "FLMNT_LOG_PASSWORD_FILE",
+                "FLMNT_CACHE_USER",
+                "FLMNT_CACHE_PASSWORD_FILE"
+              ],
+              "properties": {
+                "FLMNT_LOG_USER": {
+                  "const": "flmnt-engine"
+                },
+                "FLMNT_LOG_PASSWORD_FILE": {
+                  "const": "/run/secrets/flmnt-eventstore-engine"
+                },
+                "FLMNT_CACHE_USER": {
+                  "const": "flmnt-engine"
+                },
+                "FLMNT_CACHE_PASSWORD_FILE": {
+                  "const": "/run/secrets/flmnt-redis-engine"
+                }
+              }
             }
           },
           "not": {
@@ -944,7 +1061,8 @@
             "networks",
             "expose",
             "volumes",
-            "depends_on"
+            "depends_on",
+            "environment"
           ]
         },
         "flmnt-probe": {
@@ -1313,13 +1431,16 @@
                 "properties": {
                   "source": {
                     "enum": [
-                      "flmnt-eventstore",
+                      "flmnt-eventstore-core",
+                      "flmnt-eventstore-engine",
                       "flmnt-neo4j",
-                      "flmnt-redis",
+                      "flmnt-redis-core",
+                      "flmnt-redis-engine",
                       "flmnt-local-identity",
                       "flmnt-host-credential",
                       "flmnt-workflow-client-key"
-                    ]
+                    ],
+                    "description": "the secrets core and engine read: their own users' at the event store and the cache, never the stores' admin or default credential (N3 as amended 2026-12-16), the graph store's shared one, the node's local identity, the host credential's hash and core's client key for the engine"
                   },
                   "mode": {
                     "description": "0400: only the node user reads its copy (compose renders the octal string; an older rendering, the number)",
@@ -1735,7 +1856,11 @@
                     "flmnt-workflow-db",
                     "flmnt-workflow-db-tls-key",
                     "flmnt-workflow-tls-key",
-                    "flmnt-workflow-client-key"
+                    "flmnt-workflow-client-key",
+                    "flmnt-eventstore-core",
+                    "flmnt-eventstore-engine",
+                    "flmnt-redis-core",
+                    "flmnt-redis-engine"
                   ]
                 }
               }
