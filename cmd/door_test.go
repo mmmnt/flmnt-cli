@@ -306,7 +306,9 @@ func TestAWorkspaceIDIsTakenAsTheIDWithNoLookup(t *testing.T) {
 	}
 }
 
-func TestAWorkspaceNameIsLookedUpUnderTheProjectsTokenAndTheActUnderTheResolvedOne(t *testing.T) {
+// D3 (the v2.4.0 release candidate): the lookup runs before any workspace is known, so it is sent with the node-level
+// token (FW-2), not the project's; the act runs under the id it resolved to.
+func TestAWorkspaceNameIsLookedUpUnderTheNodeLevelTokenAndTheActUnderTheResolvedOne(t *testing.T) {
 	endpoint, got := fakeRouter(t, lookupLabBook, progressShown)
 	if _, stderr, err := runDoorVerb(t, "", "local", "progress", "--workspace", "lab book", "--graphql-endpoint", endpoint); err != nil {
 		t.Fatalf("%v: %s", err, stderr)
@@ -315,7 +317,7 @@ func TestAWorkspaceNameIsLookedUpUnderTheProjectsTokenAndTheActUnderTheResolvedO
 	if len(*got) != 2 || !strings.Contains((*got)[0].Query, "workspaceLookup") || (*got)[0].Variables["w"] != "lab book" || len(tokens) != 2 {
 		t.Fatalf("sent: %+v", *got)
 	}
-	if lookup := tokens[0].Variables["t"].(string); !strings.HasSuffix(lookup, "&workspace="+doorProjectID) {
+	if lookup := tokens[0].Variables["t"].(string); strings.Contains(lookup, "workspace=") {
 		t.Fatalf("the lookup's token names %s", lookup)
 	}
 	if act := tokens[1].Variables["t"].(string); !strings.HasSuffix(act, "&workspace=6f9619ff-8b86-4d11-b42d-00c04fc964ff") {
@@ -323,10 +325,12 @@ func TestAWorkspaceNameIsLookedUpUnderTheProjectsTokenAndTheActUnderTheResolvedO
 	}
 }
 
-func TestAWorkspaceNameWithNoProjectIDIsRefusedBeforeAnythingIsSent(t *testing.T) {
+// D3 (the v2.4.0 release candidate): a name with no project_id declared is resolved with the node-level token, where
+// it used to be refused for having no workspace to name in the lookup's token.
+func TestAWorkspaceNameWithNoProjectIDIsResolved(t *testing.T) {
 	endpoint, got := fakeRouter(t, lookupLabBook, progressShown)
 	_, stderr, err := runDoorVerbWith(t, noCheckout, "", "local", "progress", "--workspace", "lab book", "--graphql-endpoint", endpoint)
-	if !errors.Is(err, errReported) || !strings.Contains(stderr, "pass --workspace <id>, or declare project_id in .flmnt.json") || len(*got) != 0 || len(*tokenSends[endpoint]) != 0 {
+	if err != nil || len(*got) != 2 {
 		t.Fatalf("%v: %s (%d sends)", err, stderr, len(*got))
 	}
 }

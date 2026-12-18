@@ -85,3 +85,15 @@ func (c *Client) UseWorkspace(id string) {
 		c.auth.Workspace = id
 	}
 }
+
+// sendNodeLevel sends document as send does, but with the node-level token whatever workspace the client names: for
+// an operation that needs node:host alone and runs before a workspace is known.
+func (c *Client) sendNodeLevel(document string, variables map[string]any, out any) error {
+	if c.auth == nil {
+		return c.send(document, variables, out)
+	}
+	saved := *c.auth
+	c.auth.NodeLevel = true
+	defer func() { *c.auth = saved }()
+	return c.send(document, variables, out)
+}

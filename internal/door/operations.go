@@ -39,12 +39,14 @@ type Workspace struct {
 }
 
 // LookupWorkspace resolves a name or an id to the live workspace it names (CD-8; ids first, then names,
-// WL-2). A miss is the door's WORKSPACE_NOT_FOUND, passed through.
+// WL-2). A miss is the door's WORKSPACE_NOT_FOUND, passed through. A name is resolved before any workspace is known,
+// and workspaceLookup asks node:host alone, so it is sent with the node-level token (FW-2; D3, the v2.4.0 release
+// candidate).
 func (c *Client) LookupWorkspace(nameOrID string) (Workspace, error) {
 	var out struct {
 		WorkspaceLookup Workspace `json:"workspaceLookup"`
 	}
-	if err := c.send(docWorkspaceLookup, map[string]any{"w": nameOrID}, &out); err != nil {
+	if err := c.sendNodeLevel(docWorkspaceLookup, map[string]any{"w": nameOrID}, &out); err != nil {
 		return Workspace{}, err
 	}
 	return out.WorkspaceLookup, nil
