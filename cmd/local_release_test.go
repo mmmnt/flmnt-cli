@@ -106,7 +106,7 @@ func TestLocalUpFetchesAPrivateReleaseThroughGitHubsAPIWithThisMachinesLoginAndR
 	pinRelease(t, "v0.9.0-test")
 	composeRenders(t, "baseline")
 	out, home, err := runLocalHarness(t, "", "up")
-	if err != nil || !strings.HasSuffix(out, "up -d --wait\n") {
+	if err != nil || !strings.HasSuffix(out, "up -d --wait --wait-timeout 200\n") {
 		t.Fatalf("local up of a private release with a login: %q (%v)", out, err)
 	}
 	for _, name := range []string{"compose.yaml", "evidence.tar.gz.sig", "router.yaml"} {
@@ -194,7 +194,7 @@ func TestLocalUpWithNothingCachedFetchesThePinnedReleaseVerifiesItCachesItAndRun
 	composeRenders(t, "baseline")
 	out, home, err := runLocalHarness(t, "", "up")
 	baseline := filepath.Join(home, ".flmnt", "harness", "compose.yaml")
-	if err != nil || !strings.HasSuffix(out, "compose -f "+baseline+" up -d --wait\n") {
+	if err != nil || !strings.HasSuffix(out, "compose -f "+baseline+" up -d --wait --wait-timeout 200\n") {
 		t.Fatalf("local up with nothing cached: %q (%v)", out, err)
 	}
 	for _, name := range []string{"compose.yaml", "compose.yaml.sig", "evidence.tar.gz", "evidence.tar.gz.sig", "router.json", "router.json.sig", "router.yaml", "router.yaml.sig"} {
