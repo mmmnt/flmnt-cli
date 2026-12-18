@@ -32,8 +32,11 @@ scoop install flmnt
 ### npm
 
 ```sh
-npm install -g @mmmnt/flmnt
+npm install -g @mmmnt/flmnt --allow-scripts=@mmmnt/flmnt
 ```
+
+The package downloads the binary in its install script, which npm 12 and later block unless the package is allowed;
+`--allow-scripts` allows it (npm 11 and earlier run it either way).
 
 ### Go
 
@@ -108,7 +111,7 @@ forever, a tool name the same client id forever, and two people or two machines 
 carries a random salt in the derivation (`marker + "\n" + osUser + "\n" + salt`), so no two logins
 ever collide — not two people on cloned machine ids, not two logins of one person (QRM-ADR-016 §5g);
 identities recorded before the salt keep their sub. Only the digest is kept, in the OS keychain under
-its own service `flmnt-identity` (never the tokens' `quorum-cli`, which a logout sweeps), with
+its own service `flmnt-identity` (never the tokens' `flmnt-tokens`, which a logout sweeps; a build before 2.4.1 kept tokens under `quorum-cli`, and they are moved on first use), with
 `~/.flmnt/local-identity.json` (0600) as a cache of it holding `{sub, created_at, salt?, history?}`,
 never the marker. `flmnt login --local --new` mints a new identity on purpose — after a refused
 connection on a teammate's harness, or for a fresh start — and keeps the old sub in the identity's

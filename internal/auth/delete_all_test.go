@@ -101,10 +101,10 @@ func TestSecurityKeyringKeysPicksOurServiceOutOfTheDump(t *testing.T) {
 version: 512
 class: "genp"
 attributes:
-    0x00000007 <blob>="quorum-cli"
+    0x00000007 <blob>="flmnt-tokens"
     "acct"<blob>="https://mcp.production.flmnt.ai|access_token"
     "cdat"<timedate>=0x32303236  "20260721023016Z\000"
-    "svce"<blob>="quorum-cli"
+    "svce"<blob>="flmnt-tokens"
     "type"<uint32>=<NULL>
 keychain: "/Users/u/Library/Keychains/login.keychain-db"
 version: 512
@@ -117,10 +117,10 @@ version: 512
 class: "genp"
 attributes:
     "acct"<blob>="https://mcp.staging.flmnt.dev"
-    "svce"<blob>="quorum-cli"
+    "svce"<blob>="flmnt-tokens"
 `
 	var args []string
-	k := securityKeyring{service: "quorum-cli", run: func(a ...string) ([]byte, int, error) {
+	k := securityKeyring{service: "flmnt-tokens", run: func(a ...string) ([]byte, int, error) {
 		args = a
 		return []byte(dump), 0, nil
 	}}

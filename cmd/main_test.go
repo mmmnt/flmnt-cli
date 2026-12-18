@@ -11,6 +11,7 @@ import (
 	"github.com/mmmnt/flmnt-cli/v2/internal/harness"
 	"github.com/mmmnt/flmnt-cli/v2/internal/identity"
 	"github.com/mmmnt/flmnt-cli/v2/internal/localadmin"
+	"github.com/mmmnt/flmnt-cli/v2/internal/testhome"
 )
 
 // errRealStore is what every seam onto a real store or the real broker answers in this package's
@@ -20,17 +21,14 @@ var errRealStore = errors.New("test: the real token store, identity ring and bro
 // TestMain keeps every test off this machine's real state. A loopback server is sent the keychain
 // token again (flmnt 78e9695d), and sync's local side mints one from the identity when the keychain
 // holds none, so an unstubbed test would otherwise read the real keychain and identity, run a real
-// device grant against a running harness, and store its token. HOME is a temporary directory, the
-// identity ring is in memory, and the token store, discovery, the device grant and the harness's
+// device grant against a running harness, and store its token. HOME is a temporary directory (testhome), the
+// identity ring and the token ring are in memory, and the token store, discovery, the device grant and the harness's
 // admin listener refuse; a test that needs any of them stubs it itself.
 func TestMain(m *testing.M) {
-	home, err := os.MkdirTemp("", "flmnt-cmd-test-home-")
-	if err != nil {
-		panic(err)
-	}
-	_ = os.Setenv("HOME", home)
 	ring := keyring.NewArrayKeyring(nil)
 	identity.OpenRing = func() (keyring.Keyring, error) { return ring, nil }
+	tokens := keyring.NewArrayKeyring(nil)
+	auth.OpenTokenRing = func() (keyring.Keyring, error) { return tokens, nil }
 	authHeaderLoadToken = func(string) (auth.TokenSet, error) { return auth.TokenSet{}, auth.ErrNotFound }
 	authHeaderStoreToken = func(string, auth.TokenSet) error { return errRealStore }
 	loginStoreToken = func(string, auth.TokenSet) error { return errRealStore }
@@ -60,7 +58,5 @@ func TestMain(m *testing.M) {
 	harness.PinnedRelease = ""
 	harness.GitHubToken = func() string { return "" }
 	harness.ReleaseBase, harness.LatestReleaseURL, harness.ReleaseAPI = "http://127.0.0.1:9/download", "http://127.0.0.1:9/latest", "http://127.0.0.1:9/api"
-	code := m.Run()
-	_ = os.RemoveAll(home)
-	os.Exit(code)
+	os.Exit(testhome.Run(m))
 }

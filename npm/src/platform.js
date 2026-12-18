@@ -54,3 +54,28 @@ export function shouldInstall(version, env) {
 	}
 	return !version.includes('-dev');
 }
+
+/**
+ * Moves a file into place: a rename, or, when the rename crosses filesystems (EXDEV, as from a tmpfs /tmp on Linux),
+ * a copy and then an unlink of the source. Any other failure is thrown.
+ */
+export function moveFile(from, to, fs) {
+	try {
+		fs.renameSync(from, to);
+	} catch (err) {
+		if (err?.code !== 'EXDEV') throw err;
+		fs.copyFileSync(from, to);
+		fs.unlinkSync(from);
+	}
+}
+
+/**
+ * The shim's message when the binary is missing: the binary is downloaded by the package's install script, which npm 12
+ * blocks for a package not named in allow-scripts, so the remedy is the reinstall that allows it.
+ */
+export function missingBinaryMessage() {
+	return (
+		'flmnt binary not found: it is downloaded by this package\'s install script, which npm 12 and later block unless ' +
+		'the package is allowed. Reinstall with `npm install -g @mmmnt/flmnt --allow-scripts=@mmmnt/flmnt`.'
+	);
+}

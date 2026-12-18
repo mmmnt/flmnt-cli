@@ -3,6 +3,7 @@ package cmd
 import (
 	"errors"
 	"fmt"
+	"io"
 
 	"github.com/mmmnt/flmnt-cli/v2/internal/apiclient"
 	"github.com/mmmnt/flmnt-cli/v2/internal/door"
@@ -52,4 +53,12 @@ func openHostToolCredential(cmd *cobra.Command, projectID string) (string, error
 		return "", err
 	}
 	return opened.Token, nil
+}
+
+// noteUnignoredMCPJSON says, in one line, when the checkout's .mcp.json, which now carries a credential, is covered by
+// no ignore rule: setup never edits the person's ignore files, so it names the remedy (v2.4.1).
+func noteUnignoredMCPJSON(w io.Writer) {
+	if setup.MCPJSONUnignored("") {
+		fmt.Fprintln(w, "  note: .mcp.json holds a credential and no ignore rule covers it; add .mcp.json to .gitignore (or .git/info/exclude) so it is never committed")
+	}
 }

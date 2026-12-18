@@ -112,6 +112,9 @@ var setupCmd = &cobra.Command{
 			fmt.Fprintf(out, "  %s → nudge + causal-ref-gate scripts (shared by every checkout)\n", scripts)
 		}
 		fmt.Fprintf(out, "  permissions            → flmnt MCP tools granted\n")
+		if hostToolCredential != "" {
+			noteUnignoredMCPJSON(out)
+		}
 		return nil
 	},
 }

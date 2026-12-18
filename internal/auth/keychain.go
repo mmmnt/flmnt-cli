@@ -13,7 +13,14 @@ import (
 	"github.com/99designs/keyring"
 )
 
-const keychainService = "quorum-cli"
+// keychainService is the keychain service the CLI's login tokens live under, named as the identity's is (flmnt-identity).
+// legacyKeychainService is the name an older build used; what a machine kept under it is moved on the first open
+// (moveLegacyTokens), and it stays the file backend's encryption password, which is public and which every file kept
+// by an older build was written under.
+const (
+	keychainService       = "flmnt-tokens"
+	legacyKeychainService = "quorum-cli"
+)
 
 // Token fields are stored as separate keyring entries. Windows Credential
 // Manager caps a single credential blob at 2560 bytes
@@ -153,7 +160,7 @@ func DeleteToken(projectURL string) error {
 }
 
 // DeleteAllTokens removes every credential the CLI has stored, for every server it was ever logged
-// into, and returns the keys it removed. One login at a time means a logout — or a login of the
+// into, and returns the keys it removed. That includes every item still under the legacy service (removeLegacyTokens). One login at a time means a logout — or a login of the
 // other kind — leaves nothing behind: not the token for a server the config no longer names, not a
 // legacy single-blob entry, not the file keyring an older build wrote. That file keyring
 // under the config dir holds nothing but the CLI's tokens, so it is removed whole.
@@ -175,6 +182,11 @@ func DeleteAllTokens() ([]string, error) {
 			return removed, err
 		}
 		removed = append(removed, key)
+	}
+	legacyRemoved, err := removeLegacyTokens()
+	removed = append(removed, legacyRemoved...)
+	if err != nil {
+		return removed, err
 	}
 	if dir, derr := ConfigDir(); derr == nil {
 		if err := os.RemoveAll(filepath.Join(dir, "keyring")); err != nil {
@@ -203,7 +215,7 @@ func OriginsOf(keys []string) []string {
 	return origins
 }
 
-func filePassword(string) (string, error) { return keychainService, nil }
+func filePassword(string) (string, error) { return legacyKeychainService, nil }
 
 // describeStorage is a human phrase for where the token is persisted, given the keyring backend that
 // will actually be used. Release builds are CGO-free, so the macOS Keychain backend is compiled out
@@ -278,9 +290,25 @@ func keychainConfig() keyring.Config {
 	}
 }
 
-var openKeyring = func() (keyring.Keyring, error) {
+// OpenTokenRing opens the token ring: a var so another package's tests hold it in memory, off the real keychain.
+var OpenTokenRing = openTokenRing
+
+var openKeyring = func() (keyring.Keyring, error) { return OpenTokenRing() }
+
+// openTokenBackend opens the token ring itself: the macOS keychain through `security`, else keyring.Open.
+var openTokenBackend = func() (keyring.Keyring, error) {
 	if usingSecurityKeychain() {
 		return newSecurityKeyring(), nil
 	}
-	return keyring.Open(keychainConfig())
+	return openBackends(keychainConfig())
+}
+
+// openTokenRing opens the token ring and, once per machine, moves into it what an older build kept under the legacy
+// service (moveLegacyTokens).
+func openTokenRing() (keyring.Keyring, error) {
+	ring, err := openTokenBackend()
+	if err != nil {
+		return nil, err
+	}
+	return ring, moveLegacyTokens(ring)
 }
