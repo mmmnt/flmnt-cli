@@ -18,6 +18,17 @@ import (
 // Stores are the baseline's three stores, each with a password secret of its own name.
 var Stores = []string{"flmnt-eventstore", "flmnt-neo4j", "flmnt-redis"}
 
+// ServiceUserSecrets are core's and engine's own users' passwords at the event store and at the cache, from which those
+// stores create the users flmnt-core and flmnt-engine (FLMNT-ADR-013 N3 as amended 2026-12-16; founder, SQ-1, flmnt
+// decision 7a7c24b4). The graph store has no roles, so its one credential stays shared. A release that predates the
+// amendment declares none of them and never reads them.
+var ServiceUserSecrets = []string{
+	"flmnt-eventstore-core",
+	"flmnt-eventstore-engine",
+	"flmnt-redis-core",
+	"flmnt-redis-engine",
+}
+
 // The workflow engine's (FLMNT-ADR-013 amendment of 2026-12-13, E4, E5; FLMNT-SCAF-32): its database has a password
 // secret of its own name, the database and the engine each a server certificate whose key is the secret <service>-tls-key,
 // and core a client certificate for the engine, CN flmnt-core, written under certs/flmnt-workflow-client/, whose key is
@@ -50,9 +61,9 @@ type NodeSecrets struct {
 	Certs  map[string]string
 }
 
-// EnsureNodeSecrets is every store's password and the workflow database's, the harness CA, each server's TLS key and
-// certificate, and core's client certificate for the workflow engine with its key, each minted into ring the first
-// time and kept after.
+// EnsureNodeSecrets is every store's password, core's and engine's own users' at the event store and the cache, the
+// workflow database's, the harness CA, each server's TLS key and certificate, and core's client certificate for the
+// workflow engine with its key, each minted into ring the first time and kept after.
 func EnsureNodeSecrets(ring keyring.Keyring) (NodeSecrets, error) {
 	secrets := NodeSecrets{Values: map[string]string{}, Certs: map[string]string{}}
 	for _, store := range append(append([]string{}, Stores...), WorkflowDB) {
@@ -71,6 +82,13 @@ func EnsureNodeSecrets(ring keyring.Keyring) (NodeSecrets, error) {
 			return NodeSecrets{}, err
 		}
 		secrets.Values[store] = value
+	}
+	for _, name := range ServiceUserSecrets {
+		value, err := held(ring, nodeKeyPrefix+name, func() (string, error) { return randomHex(32) })
+		if err != nil {
+			return NodeSecrets{}, err
+		}
+		secrets.Values[name] = value
 	}
 	ca, err := heldPair(ring, nodeKeyPrefix+"ca", mintCA)
 	if err != nil {

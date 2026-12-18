@@ -22,6 +22,14 @@
       "name": "flmnt_flmnt-eventstore",
       "environment": "FLMNT_SECRET_EVENTSTORE"
     },
+    "flmnt-eventstore-core": {
+      "name": "flmnt_flmnt-eventstore-core",
+      "environment": "FLMNT_SECRET_EVENTSTORE_CORE"
+    },
+    "flmnt-eventstore-engine": {
+      "name": "flmnt_flmnt-eventstore-engine",
+      "environment": "FLMNT_SECRET_EVENTSTORE_ENGINE"
+    },
     "flmnt-eventstore-tls-key": {
       "name": "flmnt_flmnt-eventstore-tls-key",
       "environment": "FLMNT_SECRET_EVENTSTORE_TLS_KEY"
@@ -37,6 +45,14 @@
     "flmnt-redis": {
       "name": "flmnt_flmnt-redis",
       "environment": "FLMNT_SECRET_REDIS"
+    },
+    "flmnt-redis-core": {
+      "name": "flmnt_flmnt-redis-core",
+      "environment": "FLMNT_SECRET_REDIS_CORE"
+    },
+    "flmnt-redis-engine": {
+      "name": "flmnt_flmnt-redis-engine",
+      "environment": "FLMNT_SECRET_REDIS_ENGINE"
     },
     "flmnt-redis-tls-key": {
       "name": "flmnt_flmnt-redis-tls-key",
@@ -61,7 +77,7 @@
       "entrypoint": [
         "sh",
         "-c",
-        "install -d -m 0700 -o 1001 -g 1001 /tmp/certs /tmp/certs/ca\ninstall -m 0400 -o 1001 -g 1001 /run/flmnt-certs/node.crt /tmp/certs/\ninstall -m 0400 -o 1001 -g 1001 /run/secrets/flmnt-eventstore-tls-key /tmp/certs/node.key\ninstall -m 0444 -o 1001 -g 1001 /run/flmnt-ca.crt /tmp/certs/ca/ca.crt\nsetpriv --reuid=1001 --regid=1001 --init-groups /opt/kurrentdb/kurrentd \\\n  --certificate-file /tmp/certs/node.crt --certificate-private-key-file /tmp/certs/node.key \\\n  --trusted-root-certificates-path /tmp/certs/ca \u0026\npid=$$!\ntrap 'kill $$pid; wait $$pid' TERM INT\nuntil curl -fs --cacert /tmp/certs/ca/ca.crt https://localhost:2113/health/live \u003e/dev/null 2\u003e\u00261; do sleep 0.2; done\npw=$$(cat /run/secrets/flmnt-eventstore)\ncode=$$(printf 'user = \"admin:%s\"\\n' \"$$pw\" | curl -s --cacert /tmp/certs/ca/ca.crt -K - -o /dev/null -w '%{http_code}' https://localhost:2113/stats)\nif [ \"$$code\" != 200 ]; then\n  printf 'user = \"admin:changeit\"\\nheader = \"Content-Type: application/json\"\\ndata = \"{\\\\\"newPassword\\\\\":\\\\\"%s\\\\\"}\"\\n' \"$$pw\" \\\n    | curl -fs --cacert /tmp/certs/ca/ca.crt -K - -o /dev/null https://localhost:2113/users/admin/command/reset-password\nfi\nwait $$pid\n"
+        "install -d -m 0700 -o 1001 -g 1001 /tmp/certs /tmp/certs/ca\ninstall -m 0400 -o 1001 -g 1001 /run/flmnt-certs/node.crt /tmp/certs/\ninstall -m 0400 -o 1001 -g 1001 /run/secrets/flmnt-eventstore-tls-key /tmp/certs/node.key\ninstall -m 0444 -o 1001 -g 1001 /run/flmnt-ca.crt /tmp/certs/ca/ca.crt\nsetpriv --reuid=1001 --regid=1001 --init-groups /opt/kurrentdb/kurrentd \\\n  --certificate-file /tmp/certs/node.crt --certificate-private-key-file /tmp/certs/node.key \\\n  --trusted-root-certificates-path /tmp/certs/ca \u0026\npid=$$!\ntrap 'kill $$pid; wait $$pid' TERM INT\nuntil curl -fs --cacert /tmp/certs/ca/ca.crt https://localhost:2113/health/live \u003e/dev/null 2\u003e\u00261; do sleep 0.2; done\npw=$$(cat /run/secrets/flmnt-eventstore)\ncode=$$(printf 'user = \"admin:%s\"\\n' \"$$pw\" | curl -s --cacert /tmp/certs/ca/ca.crt -K - -o /dev/null -w '%{http_code}' https://localhost:2113/stats)\nif [ \"$$code\" != 200 ]; then\n  printf 'user = \"admin:changeit\"\\nheader = \"Content-Type: application/json\"\\ndata = \"{\\\\\"newPassword\\\\\":\\\\\"%s\\\\\"}\"\\n' \"$$pw\" \\\n    | curl -fs --cacert /tmp/certs/ca/ca.crt -K - -o /dev/null https://localhost:2113/users/admin/command/reset-password\nfi\n# core's and engine's own users (N3 as amended 2026-12-16): created on the first start, their passwords set from\n# their secrets on every later one. Both are in $$admins, since both read $$all: their credentials are separate,\n# their privileges are not. The store answers /health/live before it manages users, so each step is retried\n# until the user is created or, already there, has its password reset; within the health check's own window\n# (24 retries at 5s, 240 tries at 0.5s), past which the store stops and names the step\nfor svc in core engine; do\n  upw=$$(cat /run/secrets/flmnt-eventstore-$$svc)\n  tries=0\n  until [ \"$$(printf 'user = \"admin:%s\"\\nheader = \"Content-Type: application/json\"\\ndata = \"{\\\"loginName\\\":\\\"flmnt-%s\\\",\\\"fullName\\\":\\\"flmnt-%s\\\",\\\"password\\\":\\\"%s\\\",\\\"groups\\\":[\\\"$$admins\\\"]}\"\\n' \"$$pw\" \"$$svc\" \"$$svc\" \"$$upw\" \\\n      | curl -s --cacert /tmp/certs/ca/ca.crt -K - -o /dev/null -w '%{http_code}' https://localhost:2113/users)\" = 201 ] \\\n    || printf 'user = \"admin:%s\"\\nheader = \"Content-Type: application/json\"\\ndata = \"{\\\"newPassword\\\":\\\"%s\\\"}\"\\n' \"$$pw\" \"$$upw\" \\\n      | curl -fs --cacert /tmp/certs/ca/ca.crt -K - -o /dev/null https://localhost:2113/users/flmnt-$$svc/command/reset-password; do\n    tries=$$((tries + 1))\n    if [ \"$$tries\" -ge 240 ]; then\n      echo \"flmnt-eventstore: user flmnt-$$svc was neither created nor its password reset within the health check's window\" \u003e\u00262\n      kill $$pid; wait $$pid; exit 1\n    fi\n    sleep 0.5\n  done\ndone\nwait $$pid\n"
       ],
       "environment": {
         "HOME": "/tmp"
@@ -78,6 +94,14 @@
         {
           "source": "flmnt-eventstore-tls-key",
           "target": "/run/secrets/flmnt-eventstore-tls-key"
+        },
+        {
+          "source": "flmnt-eventstore-core",
+          "target": "/run/secrets/flmnt-eventstore-core"
+        },
+        {
+          "source": "flmnt-eventstore-engine",
+          "target": "/run/secrets/flmnt-eventstore-engine"
         }
       ],
       "user": "0:0",
@@ -115,7 +139,7 @@
       "healthcheck": {
         "test": [
           "CMD-SHELL",
-          "printf 'user = \"admin:%s\"\\n' \"$$(cat /run/secrets/flmnt-eventstore)\" | curl -fs --cacert /tmp/certs/ca/ca.crt -K - -o /dev/null https://localhost:2113/stats"
+          "printf 'user = \"flmnt-engine:%s\"\\n' \"$$(cat /run/secrets/flmnt-eventstore-engine)\" | curl -fs --cacert /tmp/certs/ca/ca.crt -K - -o /dev/null https://localhost:2113/stats"
         ],
         "timeout": "5s",
         "interval": "5s",
@@ -195,7 +219,7 @@
       "entrypoint": [
         "sh",
         "-c",
-        "umask 077\ninstall -d -m 0700 -o redis -g redis /tmp/tls\ninstall -m 0400 -o redis -g redis /run/flmnt-certs/node.crt /run/flmnt-ca.crt /tmp/tls/\ninstall -m 0400 -o redis -g redis /run/secrets/flmnt-redis-tls-key /tmp/tls/node.key\n{\n  printf 'requirepass %s\\n' \"$$(cat /run/secrets/flmnt-redis)\"\n  printf '%s\\n' 'port 0' 'tls-port 6379' 'tls-cert-file /tmp/tls/node.crt' 'tls-key-file /tmp/tls/node.key' \\\n    'tls-ca-cert-file /tmp/tls/flmnt-ca.crt' 'tls-auth-clients no'\n} \u003e /tmp/redis.conf\ninstall -m 0400 -o redis -g redis /tmp/redis.conf /tmp/redis.run.conf\nexec setpriv --reuid=redis --regid=redis --init-groups redis-server /tmp/redis.run.conf --appendonly yes --dir /data\n"
+        "umask 077\ninstall -d -m 0700 -o redis -g redis /tmp/tls\ninstall -m 0400 -o redis -g redis /run/flmnt-certs/node.crt /run/flmnt-ca.crt /tmp/tls/\ninstall -m 0400 -o redis -g redis /run/secrets/flmnt-redis-tls-key /tmp/tls/node.key\n{\n  printf 'requirepass %s\\n' \"$$(cat /run/secrets/flmnt-redis)\"\n  # core's and engine's own users (N3 as amended 2026-12-16), each its own password\n  for svc in core engine; do\n    printf 'user flmnt-%s on \u003e%s ~* \u0026* +@all\\n' \"$$svc\" \"$$(cat /run/secrets/flmnt-redis-$$svc)\"\n  done\n  printf '%s\\n' 'port 0' 'tls-port 6379' 'tls-cert-file /tmp/tls/node.crt' 'tls-key-file /tmp/tls/node.key' \\\n    'tls-ca-cert-file /tmp/tls/flmnt-ca.crt' 'tls-auth-clients no'\n} \u003e /tmp/redis.conf\ninstall -m 0400 -o redis -g redis /tmp/redis.conf /tmp/redis.run.conf\nexec setpriv --reuid=redis --regid=redis --init-groups redis-server /tmp/redis.run.conf --appendonly yes --dir /data\n"
       ],
       "image": "redis@sha256:2e3eb11462c4e3759e6972678dd051d150ff54b1e60714b3c33b701260172a90",
       "networks": {
@@ -210,6 +234,14 @@
         {
           "source": "flmnt-redis-tls-key",
           "target": "/run/secrets/flmnt-redis-tls-key"
+        },
+        {
+          "source": "flmnt-redis-core",
+          "target": "/run/secrets/flmnt-redis-core"
+        },
+        {
+          "source": "flmnt-redis-engine",
+          "target": "/run/secrets/flmnt-redis-engine"
         }
       ],
       "volumes": [
