@@ -32,8 +32,11 @@ scoop install flmnt
 ### npm
 
 ```sh
-npm install -g @mmmnt/flmnt
+npm install -g @mmmnt/flmnt --allow-scripts=@mmmnt/flmnt
 ```
+
+The package downloads the binary in its install script, which npm 12 and later block unless the package is allowed;
+`--allow-scripts` allows it (npm 11 and earlier run it either way).
 
 ### Go
 
