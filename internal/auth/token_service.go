@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -80,4 +81,28 @@ func moveLegacyTokens(ring keyring.Keyring) error {
 		return err
 	}
 	return os.WriteFile(marker, nil, 0o600)
+}
+
+// removeLegacyTokens removes every item still under the legacy service, a differing copy the move left there included,
+// so a logout leaves no token under either name. With no OS keychain to open there is nothing there to remove.
+func removeLegacyTokens() ([]string, error) {
+	legacy, err := openLegacyTokenRing()
+	if err != nil {
+		return nil, nil
+	}
+	keys, err := legacy.Keys()
+	if err != nil {
+		return nil, err
+	}
+	var removed []string
+	for _, key := range keys {
+		if err := legacy.Remove(key); err != nil {
+			if errors.Is(err, keyring.ErrKeyNotFound) || errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
+			return removed, err
+		}
+		removed = append(removed, key)
+	}
+	return removed, nil
 }

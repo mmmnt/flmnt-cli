@@ -96,3 +96,28 @@ func TestNoOldServiceIsNotAnError(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A logout leaves no token under either service: what the move left under the old one, a differing copy included,
+// is removed with the rest.
+func TestDeleteAllTokensClearsTheOldServiceToo(t *testing.T) {
+	current, legacy, _, _ := tokenRings(t,
+		keyring.Item{Key: "https://c|access_token", Data: []byte("old")},
+		keyring.Item{Key: "https://d|refresh_token", Data: []byte("old-d")},
+	)
+	_ = current.Set(keyring.Item{Key: "https://c|access_token", Data: []byte("new")})
+	if _, err := openTokenRing(); err != nil {
+		t.Fatal(err)
+	}
+	removed, err := DeleteAllTokens()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, ring := range map[string]keyring.Keyring{"the token service": current, "the old service": legacy} {
+		if keys, _ := ring.Keys(); len(keys) != 0 {
+			t.Fatalf("%s still holds %v", name, keys)
+		}
+	}
+	if got := OriginsOf(removed); len(got) != 2 {
+		t.Fatalf("removed origins: %v", got)
+	}
+}

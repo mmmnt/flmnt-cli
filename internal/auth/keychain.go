@@ -160,7 +160,7 @@ func DeleteToken(projectURL string) error {
 }
 
 // DeleteAllTokens removes every credential the CLI has stored, for every server it was ever logged
-// into, and returns the keys it removed. One login at a time means a logout — or a login of the
+// into, and returns the keys it removed. That includes every item still under the legacy service (removeLegacyTokens). One login at a time means a logout — or a login of the
 // other kind — leaves nothing behind: not the token for a server the config no longer names, not a
 // legacy single-blob entry, not the file keyring an older build wrote. That file keyring
 // under the config dir holds nothing but the CLI's tokens, so it is removed whole.
@@ -182,6 +182,11 @@ func DeleteAllTokens() ([]string, error) {
 			return removed, err
 		}
 		removed = append(removed, key)
+	}
+	legacyRemoved, err := removeLegacyTokens()
+	removed = append(removed, legacyRemoved...)
+	if err != nil {
+		return removed, err
 	}
 	if dir, derr := ConfigDir(); derr == nil {
 		if err := os.RemoveAll(filepath.Join(dir, "keyring")); err != nil {
