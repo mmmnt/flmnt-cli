@@ -40,6 +40,9 @@ func runCompose(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	if len(args) > 0 && args[0] == "up" {
+		if err := requireLocalLogin(); err != nil {
+			return err
+		}
 		if err := preflightDocker(); err != nil {
 			return err
 		}
@@ -121,7 +124,9 @@ var localUpCmd = &cobra.Command{
 		"workflow database's (workflow-db/data, 0700) and the stores' (eventstore/data, eventstore/logs, neo4j/data,\n" +
 		"neo4j/logs and redis, 0777, since each store runs as its own non-root user).\n\n" +
 		"The baseline needs Docker Engine 28 or later, since the workflow engine's health check mounts an image;\n" +
-		"an older daemon, or one that does not answer, is refused before anything runs.",
+		"an older daemon, or one that does not answer, is refused before anything runs. It also needs this machine's\n" +
+		"local identity and host credential, which `flmnt login --local` makes: without them it is refused before\n" +
+		"anything runs, naming that step.",
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, _ []string) error { return runCompose(cmd, []string{"up", "-d"}) },
 }
@@ -243,4 +248,24 @@ func preflightDocker() error {
 		return fmt.Errorf("local up could not ask Docker for its version: %v: %s", err, strings.TrimSpace(stderr.String()))
 	}
 	return harness.RequireDockerEngine(string(out))
+}
+
+// requireLocalLogin refuses `local up` of the baseline before anything runs when this machine holds no local identity
+// or no host credential: the baseline hands core both (CP-7, MR-12), `flmnt login --local` makes them, and compose
+// would otherwise stop on an unset FLMNT_SECRET_LOCAL_IDENTITY (D5, the v2.4.0 release candidate). A project running
+// only its own compose files needs neither.
+func requireLocalLogin() error {
+	baseline, err := harness.Baseline()
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(baseline); err != nil {
+		return nil
+	}
+	_, idErr := identity.Load()
+	_, credErr := identity.HostCredential()
+	if idErr == nil && credErr == nil {
+		return nil
+	}
+	return errors.New("local up needs this machine's local identity and host credential, which `flmnt login --local` makes: run `flmnt login --local` first, then `flmnt local up`")
 }
