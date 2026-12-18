@@ -20,7 +20,9 @@ var tokenNotices io.Writer = os.Stderr
 
 // openLegacyTokenRing opens the OS keychain under the legacy service. The file backend is not among its backends: a
 // file ring is a folder, not a service, and its items are read as they are.
-var openLegacyTokenRing = func() (keyring.Keyring, error) {
+var openLegacyTokenRing = openLegacyTokenRingDefault
+
+func openLegacyTokenRingDefault() (keyring.Keyring, error) {
 	if usingSecurityKeychain() {
 		return newSecurityKeyringFor(legacyKeychainService), nil
 	}
@@ -31,7 +33,7 @@ var openLegacyTokenRing = func() (keyring.Keyring, error) {
 			backends = append(backends, b)
 		}
 	}
-	return keyring.Open(keyring.Config{ServiceName: legacyKeychainService, AllowedBackends: backends})
+	return openBackends(keyring.Config{ServiceName: legacyKeychainService, AllowedBackends: backends})
 }
 
 // moveLegacyTokens moves what an older build kept under the legacy service into ring, once per machine. An item ring

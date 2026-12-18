@@ -300,7 +300,7 @@ var openTokenBackend = func() (keyring.Keyring, error) {
 	if usingSecurityKeychain() {
 		return newSecurityKeyring(), nil
 	}
-	return keyring.Open(keychainConfig())
+	return openBackends(keychainConfig())
 }
 
 // openTokenRing opens the token ring and, once per machine, moves into it what an older build kept under the legacy

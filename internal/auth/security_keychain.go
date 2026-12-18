@@ -13,7 +13,7 @@ import (
 )
 
 // securityBin is the macOS keychain CLI. Overridable in tests.
-var securityBin = "/usr/bin/security"
+var securityBin = realSecurityBin
 
 // itemNotFoundExit is the exit code `security` returns when a generic-password item does not exist.
 const itemNotFoundExit = 44
@@ -36,6 +36,9 @@ func runSecurity(args ...string) ([]byte, int, error) {
 
 // runSecurityInput runs security with input on its stdin (none when input is nil).
 func runSecurityInput(input []byte, args ...string) ([]byte, int, error) {
+	if underTest && securityBin == realSecurityBin {
+		return nil, -1, ErrRealKeychainUnderTest
+	}
 	c := exec.Command(securityBin, args...)
 	if input != nil {
 		c.Stdin = bytes.NewReader(input)

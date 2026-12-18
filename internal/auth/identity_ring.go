@@ -48,7 +48,7 @@ func identityKeychainConfig() keyring.Config {
 var identityNotices io.Writer = os.Stderr
 
 // openIdentityBackend opens the platform keyring; a var so tests never reach a real one.
-var openIdentityBackend = keyring.Open
+var openIdentityBackend = openBackends
 
 // OpenIdentityRing is the identity's keyring: the macOS Keychain through the `security` CLI where
 // that is the token path too, else the OS keychain keyring.Open selects, never the tokens' items. With
@@ -59,6 +59,9 @@ var OpenIdentityRing = func() (keyring.Keyring, error) {
 	}
 	ring, err := openIdentityBackend(identityKeychainConfig())
 	if err != nil {
+		if errors.Is(err, ErrRealKeychainUnderTest) {
+			return nil, err
+		}
 		return nil, fmt.Errorf("%w (%v): the identity, the host credential and the local node's secrets are kept only in an OS keychain. "+
 			"On Linux, start a Secret Service and run the command again: log in to a desktop session (GNOME or KDE starts one), or, "+
 			"headless, run `eval \"$(dbus-launch --sh-syntax)\"` and then `gnome-keyring-daemon --unlock --components=secrets` "+
