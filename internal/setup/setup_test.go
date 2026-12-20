@@ -434,6 +434,24 @@ func TestRunPreservesTheVolumesPathDeclaration(t *testing.T) {
 	}
 }
 
+// exports_path is a declared key (FLMNT-ADR-007 §2 as amended 2026-12-17): setup reads it and never drops it.
+func TestRunPreservesTheExportsPathDeclaration(t *testing.T) {
+	dir := t.TempDir()
+	seed := `{"server_url":"http://localhost:8000/mcp","project_id":"p","exports_path":"~/archives"}`
+	if err := os.WriteFile(filepath.Join(dir, ".flmnt.json"), []byte(seed), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := Run(Config{ServerURL: "http://localhost:8000/mcp", ProjectID: "p", Dir: dir}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	pc, err := LoadProjectConfig(dir)
+	if err != nil || pc.ExportsPath != "~/archives" {
+		t.Fatalf("got %+v err %v", pc, err)
+	}
+}
+
 func TestLegacyProjectConfigIsReportedOnlyWhenTheCheckoutHoldsTheFormerNameAlone(t *testing.T) {
 	legacy, both := t.TempDir(), t.TempDir()
 	for _, d := range []string{legacy, both} {
