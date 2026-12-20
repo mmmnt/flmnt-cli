@@ -34,7 +34,7 @@ func TestEveryFixtureStackIsJudgedAsItsNameSays(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		held, err := BaselineRefusals(baseline, stacked, "/VOLUMES", "/CHECKOUT")
+		held, err := BaselineRefusals(baseline, stacked, "/VOLUMES", "/EXPORTS", "/CHECKOUT")
 		if err != nil {
 			t.Fatal(err)
 		}

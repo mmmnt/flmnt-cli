@@ -86,7 +86,7 @@ func TestOnlyThePlannedConsumersMountTheirOwnSecretsReadOnly(t *testing.T) {
 func TestTheSecretsHolderIsHeldWhole(t *testing.T) {
 	base := release(t)
 	baseline, _ := json.Marshal(base)
-	same, err := BaselineRefusals(baseline, baseline, "/VOLUMES", "/CHECKOUT")
+	same, err := BaselineRefusals(baseline, baseline, "/VOLUMES", "/EXPORTS", "/CHECKOUT")
 	if err != nil || len(same) > 0 {
 		t.Fatalf("the release against itself: %v %v", same, err)
 	}
@@ -98,7 +98,7 @@ func TestTheSecretsHolderIsHeldWhole(t *testing.T) {
 		doc := release(t)
 		service(doc, "flmnt-secrets")[field] = value
 		stacked, _ := json.Marshal(doc)
-		reasons, err := BaselineRefusals(baseline, stacked, "/VOLUMES", "/CHECKOUT")
+		reasons, err := BaselineRefusals(baseline, stacked, "/VOLUMES", "/EXPORTS", "/CHECKOUT")
 		if err != nil {
 			t.Fatal(err)
 		}

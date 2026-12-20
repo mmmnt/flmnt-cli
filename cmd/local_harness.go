@@ -32,6 +32,10 @@ func runCompose(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	exports, err := harness.ExportsPath(pc, dir)
+	if err != nil {
+		return err
+	}
 	if len(args) > 0 && args[0] == "up" {
 		if err := fetchPinnedBaseline(); err != nil {
 			return err
@@ -92,7 +96,7 @@ func runCompose(cmd *cobra.Command, args []string) error {
 	// the node's secrets go to this compose process alone, from the keychain, on every call (ADR-013 SL-1)
 	env = append(env, secrets.Env()...)
 	if len(args) > 0 && args[0] == "up" {
-		if err := judgeStack(dir, pc, volumes, env); err != nil {
+		if err := judgeStack(dir, pc, volumes, exports, env); err != nil {
 			return err
 		}
 	}
@@ -177,7 +181,7 @@ func init() {
 // judgeStack renders the stack `local up` is about to run, as Compose merges it, and refuses it before anything runs
 // when harness.schema.json refuses the rendering (FLMNT-ADR-013 N5). A checkout with no baseline cached runs its own
 // files, which N5 does not govern.
-func judgeStack(dir string, pc *setup.ProjectConfig, volumes string, env []string) error {
+func judgeStack(dir string, pc *setup.ProjectConfig, volumes, exports string, env []string) error {
 	baseline, err := harness.Baseline()
 	if err != nil {
 		return err
@@ -197,7 +201,7 @@ func judgeStack(dir string, pc *setup.ProjectConfig, volumes string, env []strin
 	if err != nil {
 		return err
 	}
-	held, err := harness.BaselineRefusals(rendered, stacked, volumes, dir)
+	held, err := harness.BaselineRefusals(rendered, stacked, volumes, exports, dir)
 	if err != nil {
 		return err
 	}
