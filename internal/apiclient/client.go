@@ -104,13 +104,20 @@ func (c *Client) Query(query string, variables map[string]any, out any) error {
 	if resp.StatusCode != http.StatusOK {
 		return &WrongAnswerError{Endpoint: c.endpoint, StatusCode: resp.StatusCode, Body: string(raw)}
 	}
+	return Decode(c.endpoint, raw, resp.Header.Get("Content-Type"), out)
+}
+
+// Decode reads one GraphQL response answered with HTTP 200 from endpoint: its data into out, or its first error as a
+// refusal (FLMNT-ADR-003 §1) or a plain error; a body that is not a GraphQL response is a WrongAnswerError. A query's
+// body and one payload of a subscription's event stream are read alike.
+func Decode(endpoint string, raw []byte, contentType string, out any) error {
 	var envelope gqlResponse
 	if err := json.Unmarshal(raw, &envelope); err != nil {
-		return &WrongAnswerError{Endpoint: c.endpoint, StatusCode: resp.StatusCode, Body: string(raw), NotGraphQL: true, ContentType: resp.Header.Get("Content-Type")}
+		return &WrongAnswerError{Endpoint: endpoint, StatusCode: http.StatusOK, Body: string(raw), NotGraphQL: true, ContentType: contentType}
 	}
 	if envelope.Data == nil && len(envelope.Errors) == 0 {
 		// JSON, but neither data nor errors: some other service answered, not a GraphQL router.
-		return &WrongAnswerError{Endpoint: c.endpoint, StatusCode: resp.StatusCode, Body: string(raw), NotGraphQL: true, ContentType: resp.Header.Get("Content-Type")}
+		return &WrongAnswerError{Endpoint: endpoint, StatusCode: http.StatusOK, Body: string(raw), NotGraphQL: true, ContentType: contentType}
 	}
 	if len(envelope.Errors) > 0 {
 		if refusal := refusalFrom(envelope.Errors[0]); refusal != nil {

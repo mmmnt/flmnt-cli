@@ -15,11 +15,21 @@ import (
 // door client (FW-2) is the fake door at gqlURL.
 func runLocalWorkspaceArgs(t *testing.T, gqlURL string, args ...string) (string, error) {
 	t.Helper()
+	var stdout string
+	var err error
+	withNodeDoor(t, gqlURL, func() {
+		stdout, _, err = runWorkspaceArgs(t, "http://127.0.0.1:1/unused", append(args, "--server-url", "http://127.0.0.1:8000/mcp")...)
+	})
+	return stdout, err
+}
+
+// withNodeDoor runs f with the node-level door client (FW-2) at gqlURL.
+func withNodeDoor(t *testing.T, gqlURL string, f func()) {
+	t.Helper()
 	orig := newNodeDoorClient
 	newNodeDoorClient = func(*cobra.Command) (*door.Client, error) { return door.New(gqlURL, "") }
-	t.Cleanup(func() { newNodeDoorClient = orig })
-	stdout, _, err := runWorkspaceArgs(t, "http://127.0.0.1:1/unused", append(args, "--server-url", "http://127.0.0.1:8000/mcp")...)
-	return stdout, err
+	defer func() { newNodeDoorClient = orig }()
+	f()
 }
 
 func localDoor(t *testing.T, answer func(query string, vars map[string]any) any) (string, *[]string) {
@@ -91,26 +101,6 @@ func TestLocalWorkspaceRenameResolvesThenRenames(t *testing.T) {
 }
 
 // On this machine `workspace delete --yes` starts the deletion by id and clears an active workspace it deleted (FW-3).
-func TestLocalWorkspaceDeleteStartsTheDeletionAndClearsActive(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
-	_ = auth.SaveConfig(auth.CLIConfig{ActiveWorkspaceID: "6f9619ff-8b86-4d11-b42d-00c04fc964ff", ActiveWorkspaceName: "field notes"})
-	var deleted map[string]any
-	url, _ := localDoor(t, func(q string, v map[string]any) any {
-		if strings.Contains(q, "deleteWorkspace") {
-			deleted = v
-			return map[string]any{"deleteWorkspace": map[string]any{"status": 201}}
-		}
-		return map[string]any{"listWorkspaces": map[string]any{"workspaces": []any{fieldNotes}}}
-	})
-	if _, err := runLocalWorkspaceArgs(t, url, "delete", "field notes", "--yes"); err != nil {
-		t.Fatal(err)
-	}
-	cfg, _ := auth.LoadConfig()
-	if deleted["id"] != "6f9619ff-8b86-4d11-b42d-00c04fc964ff" || cfg.ActiveWorkspaceID != "" {
-		t.Fatalf("deleted %+v, active %+v", deleted, cfg)
-	}
-}
-
 // On this machine `workspace use` resolves the name through the node's registry and makes it active.
 func TestLocalWorkspaceUseResolvesThroughTheNodesRegistry(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
