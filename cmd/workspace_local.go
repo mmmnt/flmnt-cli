@@ -1,6 +1,8 @@
 package cmd
 
 import (
+	"context"
+	"errors"
 	"fmt"
 
 	"github.com/mmmnt/flmnt-cli/v2/internal/auth"
@@ -118,9 +120,11 @@ func localWorkspaceRename(cmd *cobra.Command, arg, name string) error {
 }
 
 func localWorkspaceDelete(cmd *cobra.Command, arg string) error {
+	// The verb says how the door answered itself (CL-3, CL-4); cobra adds nothing.
+	cmd.SilenceErrors = true
 	c, err := newNodeDoorClient(cmd)
 	if err != nil {
-		return err
+		return reportDoorError(cmd, err)
 	}
 	ws, err := localWorkspace(c, arg)
 	if err != nil {
@@ -129,12 +133,31 @@ func localWorkspaceDelete(cmd *cobra.Command, arg string) error {
 	if _, err := c.DeleteWorkspace(ws.ID); err != nil {
 		return reportDoorError(cmd, err)
 	}
+	// A deletion has no run id: deletionResult keys on the workspace (rank 207, EXT-05; Q3 (a), flmnt decision
+	// 1f8fcc61: Ctrl-C leaves the Erasure going, and there is no --no-wait).
+	out := cmd.OutOrStdout()
+	fmt.Fprintf(out, "Deletion of %s started: workspace %s\n", ws.Name, ws.ID)
+	ctx, stop := waitContext(context.Background())
+	defer stop()
+	outcome, absent, err := c.DeletionResult(ctx, ws.ID)
+	if err != nil {
+		if ctx.Err() != nil && errors.Is(err, context.Canceled) {
+			fmt.Fprintf(cmd.ErrOrStderr(), "Interrupted: the deletion of %s (%s) goes on; `flmnt workspace list` no longer lists it once it has finished.\n", ws.Name, ws.ID)
+			return &exitStatus{code: interrupted, err: err}
+		}
+		return reportDoorError(cmd, err)
+	}
+	if absent != nil {
+		fmt.Fprintf(cmd.ErrOrStderr(), "No outcome for the deletion of %s: %s\n", ws.Name, absent.Detail)
+		return errReported
+	}
+	// The active workspace is cleared only once the Erasure has finished.
 	cfg, _ := auth.LoadConfig()
 	if cfg.ActiveWorkspaceID == ws.ID {
 		cfg.ActiveWorkspaceID = ""
 		cfg.ActiveWorkspaceName = ""
 		_ = auth.SaveConfig(cfg)
 	}
-	fmt.Fprintf(cmd.OutOrStdout(), "Deleted: %s\n", ws.Name)
+	fmt.Fprintf(out, "Deleted %s: %d stream(s) purged (%s)\n", ws.Name, len(outcome.Streams), outcome.At)
 	return nil
 }

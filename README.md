@@ -342,7 +342,7 @@ flmnt workspace list             # list workspaces you own or are a member of
 flmnt workspace create <name>    # create a workspace and make it active
 flmnt workspace use <name|id>    # set the active workspace
 flmnt workspace rename <name|id> <new-name>       # rename a workspace you own
-flmnt workspace delete <name|id> --yes            # delete a workspace you own (refuses without --yes)
+flmnt workspace delete <name|id> --yes            # delete a workspace you own (refuses without --yes); on this machine it waits for the deletion to finish (Ctrl-C leaves it going, exit 130)
 flmnt workspace members <name|id>                 # list members of a workspace
 flmnt workspace add-member <name|id> @username    # add a member to a workspace you own
 flmnt workspace remove-member <name|id> @username # remove a member from a workspace you own
