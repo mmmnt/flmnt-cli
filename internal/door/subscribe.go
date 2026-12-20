@@ -164,3 +164,22 @@ func streamErr(ctx context.Context, err error) error {
 	}
 	return err
 }
+
+// The run start whose result rebuildResult answers (FLMNT-SPEC-LCY-018 through SRV-005; rank 187, RQ-3 (a)).
+var docStartRebuild = register("startRebuild",
+	`mutation ($w: ID!) { startRebuild(workspaceId: $w) { status run } }`)
+
+// RunAnswer is a run start's answer: 202 and the id of the run it minted (CQ-2).
+type RunAnswer struct {
+	Status int     `json:"status"`
+	Run    *string `json:"run"`
+}
+
+// StartRebuild starts a rebuild of the workspace's projections; the run then advances after the answer.
+func (c *Client) StartRebuild(workspaceID string) (RunAnswer, error) {
+	var out struct {
+		StartRebuild RunAnswer `json:"startRebuild"`
+	}
+	err := c.send(docStartRebuild, map[string]any{"w": workspaceID}, &out)
+	return out.StartRebuild, err
+}

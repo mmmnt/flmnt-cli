@@ -192,12 +192,16 @@ flmnt connection delete <sub | invite id> [--client <client id>]      # end the 
 flmnt connection tunnel on|off                                         # declare or withdraw this machine's tunnel, so an invited guest can connect through it
 flmnt local parity [--workspace <name or id>]                         # the parity of the workspace's latest finished rebuild
 flmnt local progress [--workspace <name or id>]                       # how many entries that rebuild replayed
+flmnt local rebuild [--workspace <name or id>]                        # rebuild the workspace's projections and wait for the outcome
 ```
 
 A person is named by their sub and a tool by its client id, exactly what `flmnt whoami` prints on
 their machine; the invite id and connection id the list prints are accepted too. `--workspace` is
 resolved by name or id; `local parity` and `local progress` default to `.flmnt.json`'s `project_id`,
-then the active workspace. An invite sends one idempotency key per invocation and reuses it if the CLI
+then the active workspace. `local rebuild` defaults to `project_id`, prints the run id, then waits for the
+run's outcome (its replayed count and parity) and exits 0; a refusal (`RUN_OPEN`, `WRITES_PAUSED`,
+`WORKSPACE_NOT_FOUND`) or an absent outcome exits 1, and Ctrl-C exits 130 with the run still going.
+There is no `--no-wait`. An invite sends one idempotency key per invocation and reuses it if the CLI
 must send again, so an invite that already landed prints "already issued" and no code. `connection
 delete` asks first on a terminal; `--yes` skips the question, and without a terminal it is refused
 unless `--yes` is given. `connection tunnel on` tells flmnt a tunnel (such as ngrok) now reaches this
@@ -322,6 +326,7 @@ flmnt local status               # list its services, each with its health check
 flmnt local compose <args...>    # any other docker compose call on the same stack (a seed job, a restart, logs)
 flmnt local parity [--workspace <name|id>]     # the parity of the workspace's latest finished rebuild
 flmnt local progress [--workspace <name|id>]   # how many entries that rebuild replayed
+flmnt local rebuild [--workspace <name|id>]    # rebuild its projections: prints the run id, then waits for the outcome (Ctrl-C leaves the run going, exit 130)
 flmnt local approve <code> [--yes] [--admin-url <url>]   # approve a client's pending sign-in on the local broker for the local login
 
 # Connections (the host, on this machine)

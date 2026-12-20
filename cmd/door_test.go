@@ -35,6 +35,12 @@ var tokenSends = map[string]*[]doorSent{}
 // tokenRefusals holds, per fake router, the answer it gives every issueConnectionToken in place of a token.
 var tokenRefusals = map[string]string{}
 
+// sseHang is a scripted body: an event stream held open with no payload, as a run that has not ended is.
+const sseHang = "<hang>"
+
+// sseHung holds, per fake router, a channel closed once a subscription is held open on sseHang.
+var sseHung = map[string]chan struct{}{}
+
 // fakeRouter answers each request with the next body (the last one repeats) and records what it got.
 func fakeRouter(t *testing.T, bodies ...string) (string, *[]doorSent) {
 	t.Helper()
@@ -61,6 +67,21 @@ func fakeRouter(t *testing.T, bodies ...string) (string, *[]doorSent) {
 		body := bodies[min(len(got), len(bodies)-1)]
 		got = append(got, s)
 		mu.Unlock()
+		// A body that is an event stream is answered as one, the way the router answers a subscription (rank 204);
+		// sseHang holds the stream open, saying nothing more, until the client goes.
+		if strings.HasPrefix(body, "event:") || strings.HasPrefix(body, ":") || body == sseHang {
+			w.Header().Set("Content-Type", "text/event-stream")
+			w.WriteHeader(http.StatusOK)
+			if body == sseHang {
+				_, _ = io.WriteString(w, ":keep-alive\n\n")
+				w.(http.Flusher).Flush()
+				if hung := sseHung[self]; hung != nil {
+					close(hung)
+				}
+				<-r.Context().Done()
+				return
+			}
+		}
 		_, _ = io.WriteString(w, body)
 	}))
 	self = srv.URL + "/graphql"
