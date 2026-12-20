@@ -84,6 +84,9 @@ func runCompose(cmd *cobra.Command, args []string) error {
 		secrets.Values["flmnt-host-credential"] = harness.HostCredentialHash(cred)
 	}
 	env := append(os.Environ(), "FLMNT_VOLUMES="+volumes, "FLMNT_VOLUMES_PATH="+volumes)
+	// the person's exports folder, which the release binds read-write into core alone and requires on every render
+	// (FLMNT-ADR-013 amendment of 2026-12-17, X1, X2)
+	env = append(env, "FLMNT_EXPORTS_PATH="+exports)
 	// flmnt's own services and the secrets holder run as the node user, numeric (ADR-013 P3, CP-13), and the holder's
 	// volumes belong to that user (SL-1 as amended, option B, flmnt decision 228bdd51): this person's own ids, unless
 	// the environment already declares them. Root is refused by N5, which allows no user 0.
@@ -97,6 +100,10 @@ func runCompose(cmd *cobra.Command, args []string) error {
 	env = append(env, secrets.Env()...)
 	if len(args) > 0 && args[0] == "up" {
 		if err := judgeStack(dir, pc, volumes, exports, env); err != nil {
+			return err
+		}
+		// made after the stack is judged, so a refused stack leaves nothing behind; compose never makes it (X1, X2)
+		if err := harness.MakeExportsDir(exports); err != nil {
 			return err
 		}
 	}

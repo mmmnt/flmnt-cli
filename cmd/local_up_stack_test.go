@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -122,5 +123,8 @@ func TestLocalUpRefusesAnExportsFolderInsideTheVolumesPathAndRunsNothing(t *test
 	}
 	if !strings.Contains(err.Error(), "the exports folder "+volumes+"/exports and the volumes path "+volumes+" overlap") {
 		t.Fatalf("the refusal does not name the overlap: %v", err)
+	}
+	if _, err := os.Stat(volumes + "/exports"); !os.IsNotExist(err) {
+		t.Fatalf("a refused stack left the exports folder behind: %v", err)
 	}
 }

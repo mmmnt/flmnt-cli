@@ -127,3 +127,50 @@ func TestLocalUpGivesTheVolumesPathUnderBothNamesTheComposeFilesRead(t *testing.
 		t.Fatalf("docker got %q (%v)", out, err)
 	}
 }
+
+// X1, X2 (FLMNT-ADR-013 amendment of 2026-12-17): local up makes the default exports folder, ~/.flmnt/exports, at 0700
+// with its .gitignore, and hands its path to compose as FLMNT_EXPORTS_PATH.
+func TestLocalUpMakesTheExportsFolderAndHandsItToCompose(t *testing.T) {
+	stub := dockerStub
+	dockerStub = "#!/bin/sh\necho \"$FLMNT_EXPORTS_PATH\"\n"
+	t.Cleanup(func() { dockerStub = stub })
+	t.Setenv("FLMNT_EXPORTS_PATH", "")
+	out, home, err := runLocalHarness(t, `{"compose_files":["compose.yaml"]}`, "up")
+	exports := filepath.Join(home, ".flmnt", "exports")
+	if err != nil || out != exports+"\n" {
+		t.Fatalf("docker got %q (%v), want %q", out, err, exports)
+	}
+	info, err := os.Stat(exports)
+	if err != nil || info.Mode().Perm() != 0o700 {
+		t.Fatalf("exports folder: %v (%v), want 0700", info, err)
+	}
+	if body, err := os.ReadFile(filepath.Join(exports, ".gitignore")); err != nil || string(body) != "*\n!.gitignore\n" {
+		t.Fatalf(".gitignore = %q (%v)", body, err)
+	}
+}
+
+// Every compose call carries the folder, since the release's bind refuses to render without it; only up makes it.
+func TestLocalDownHandsTheDeclaredExportsFolderAndMakesNothing(t *testing.T) {
+	stub := dockerStub
+	dockerStub = "#!/bin/sh\necho \"$FLMNT_EXPORTS_PATH\"\n"
+	t.Cleanup(func() { dockerStub = stub })
+	exports := filepath.Join(t.TempDir(), "archives")
+	out, _, err := runLocalHarness(t, `{"compose_files":["compose.yaml"],"exports_path":"`+exports+`"}`, "down")
+	if err != nil || out != exports+"\n" {
+		t.Fatalf("docker got %q (%v)", out, err)
+	}
+	if _, err := os.Stat(exports); !os.IsNotExist(err) {
+		t.Fatalf("local down made the exports folder: %v", err)
+	}
+}
+
+// A relative exports_path is read against the directory holding .flmnt.json (X1).
+func TestLocalUpReadsARelativeExportsPathAgainstTheCheckout(t *testing.T) {
+	stub := dockerStub
+	dockerStub = "#!/bin/sh\necho \"$FLMNT_EXPORTS_PATH\"\n"
+	t.Cleanup(func() { dockerStub = stub })
+	out, _, err := runLocalHarness(t, `{"compose_files":["compose.yaml"],"exports_path":"archives"}`, "up")
+	if err != nil || out != "<project>/archives\n" {
+		t.Fatalf("docker got %q (%v)", out, err)
+	}
+}
