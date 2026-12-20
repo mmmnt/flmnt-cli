@@ -1,5 +1,3 @@
-# FLMNT-SPEC-SRV-005's committed SDL, vendored from mmmnt/flmnt main at 770d7de (crates/flmnt-core/src/features/subgraph/subgraph.graphql,
-# ranks 183 and 184). Refresh it with that path at a newer commit.
 """
 FLMNT-ADR-003 §4's absence, key for key: a read that found nothing, as data.
 """
@@ -47,6 +45,18 @@ type ConnectionsList {
 }
 
 """
+What the workspace's latest deletion came to (FLMNT-SPEC-WSP-011): its id, the streams its purge listed, and when
+its workspace.deleted landed.
+"""
+type DeletionOutcome {
+	workspace: ID!
+	streams: [String!]!
+	at: String!
+}
+
+union DeletionResultAnswer = DeletionOutcome | Absence
+
+"""
 An edge from the entry a neighbourhood is read around (FLMNT-SPEC-MEM-015).
 """
 type Edge {
@@ -74,6 +84,21 @@ type Entry {
 	payload: JSON!
 	actor: Actor
 }
+
+"""
+What an export run came to (FLMNT-SPEC-LCY-034): its run, the path its archive was written to, what the archive
+holds, and when its snapshot.exported landed.
+"""
+type ExportOutcome {
+	run: ID!
+	path: String!
+	workspaces: [ID!]!
+	streams: [String!]!
+	revisions: [Int!]!
+	at: String!
+}
+
+union ExportResultAnswer = ExportOutcome | Absence
 
 """
 HealthStatus's answer, key for key.
@@ -109,6 +134,30 @@ type HostTool {
 	is recorded.
 	"""
 	lastSeen: String
+}
+
+"""
+What an import run came to (FLMNT-SPEC-LCY-035): its run, the archive's path, the workspaces and entries it loaded,
+each workspace's rebuild, and when the last of those rebuilds landed.
+"""
+type ImportOutcome {
+	run: ID!
+	path: String!
+	workspaces: [ID!]!
+	entries: Int!
+	rebuilt: [ImportedRebuild!]!
+	at: String!
+}
+
+union ImportResultAnswer = ImportOutcome | Absence
+
+"""
+One workspace an import run rebuilt: how many entries it replayed and its parity, a failed one included.
+"""
+type ImportedRebuild {
+	workspace: ID!
+	replayed: Int!
+	parity: Parity!
 }
 
 """
@@ -184,6 +233,24 @@ type Mutation {
 	Start a workspace's deletion (FLMNT-SPEC-WSP-003; rank 184, FW-3): 201 when it starts, 200 when it had.
 	"""
 	deleteWorkspace(workspaceId: ID!): Acknowledgement! @requiresScopes(scopes: [["node:host"]])
+	"""
+	Start a rebuild of a workspace's projections (FLMNT-SPEC-LCY-018; rank 187, RQ-3 (a)): 202 with the run's id; the
+	run then advances after the answer, by core's relays (FLMNT-SPEC-SRV-019), and its result is `rebuildResult`.
+	"""
+	startRebuild(workspaceId: ID!): RunAnswer! @requiresScopes(scopes: [["node:host"]])
+	"""
+	Start an export of one workspace, or of every live one (FLMNT-SPEC-LCY-006; rank 193, FLQ-2): `path` is a bare
+	file name in the node's exports directory (XQ-1); 202 with the run's id, the run advancing after the answer by
+	core's relays, its result `exportResult`. A file already at the joined path is refused SNAPSHOT_WRITE_FAILED
+	before the run starts (XQ-2).
+	"""
+	startExport(path: String!, workspace: String): RunAnswer! @requiresScopes(scopes: [["node:host"]])
+	"""
+	Start an import of an archive (FLMNT-SPEC-LCY-012; rank 193, FLQ-2): `path` is a bare file name in the node's
+	exports directory (XQ-1); 202 with the run's id, the run advancing after the answer by core's relays, its result
+	`importResult`.
+	"""
+	startImport(path: String!, as: String): RunAnswer! @requiresScopes(scopes: [["node:host"]])
 	"""
 	Declare the host's tunnel (FLMNT-SPEC-PRV-011): appends tunnel.declared {} on connections::registry and answers
 	201, or answers 200 and appends nothing while a tunnel is declared (RC-3).
@@ -412,11 +479,25 @@ type Query {
 	perToolProvenance(workspace: ID!): PerToolProvenance! @requiresScopes(scopes: [["memory:read"]])
 }
 
+"""
+What a rebuild run came to (FLMNT-SPEC-LCY-030): its run, its workspace, how many entries it replayed, its parity,
+a failed one included, and when its projections.rebuilt landed.
+"""
+type RebuildOutcome {
+	run: ID!
+	workspace: ID!
+	replayed: Int!
+	parity: Parity!
+	at: String!
+}
+
 type RebuildProgress {
 	workspace: ID!
 	replayed: Int!
 	at: String!
 }
+
+union RebuildResultAnswer = RebuildOutcome | Absence
 
 """
 A command's acknowledgement (R4/R5, bc65c66c): its status, 201 appended or 200 a keyed repeat (Q7), and the id of
@@ -425,6 +506,14 @@ the entry it minted. The MCP renders {entryId, type} from it and the request (FL
 type Recorded {
 	status: Int!
 	entryId: ID!
+}
+
+"""
+A run start's answer: its status, and the id of the run it minted (CQ-2), which `rebuildResult` names.
+"""
+type RunAnswer {
+	status: Int!
+	run: ID
 }
 
 type Services {
@@ -471,6 +560,31 @@ type Streams {
 }
 
 union StreamsAnswer = Streams | Absence
+
+type Subscription {
+	"""
+	What a rebuild run came to (FLMNT-SPEC-LCY-030), answered once when the run has ended, or the absence; a run no
+	rebuild.started carries is answered the absence at once (N1, RQ-7).
+	"""
+	rebuildResult(run: ID!): RebuildResultAnswer! @requiresScopes(scopes: [["node:host"]])
+	"""
+	What the workspace's latest deletion came to (FLMNT-SPEC-WSP-011), answered once when it has finished, or the
+	absence; a workspace no deletion names is answered the absence at once (FLQ-3, 05a2d402; DQ-1 to DQ-4,
+	6744a64d).
+	"""
+	deletionResult(workspace: ID!): DeletionResultAnswer! @requiresScopes(scopes: [["node:host"]])
+	"""
+	What an export run came to (FLMNT-SPEC-LCY-034), answered once when the run has ended, or the absence; a run
+	no export.started carries is answered the absence at once (FLQ-2, 05a2d402; XQ-3, XQ-4, 6744a64d).
+	"""
+	exportResult(run: ID!): ExportResultAnswer! @requiresScopes(scopes: [["node:host"]])
+	"""
+	What an import run came to (FLMNT-SPEC-LCY-035), each workspace's parity included, answered once when the run
+	has ended, or the absence; a run no import.started carries is answered the absence at once (FLQ-2, 05a2d402;
+	XQ-3, XQ-4, 6744a64d).
+	"""
+	importResult(run: ID!): ImportResultAnswer! @requiresScopes(scopes: [["node:host"]])
+}
 
 type Tool {
 	clientId: ID!

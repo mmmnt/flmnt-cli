@@ -13,7 +13,7 @@ import (
 )
 
 // The contract proof (CL-1, 084f832d): every document the door client sends is validated against
-// FLMNT-SPEC-SRV-005's committed SDL, vendored in testdata at a pinned flmnt commit, and the sweep runs both
+// FLMNT-SPEC-SRV-005's committed SDL, vendored in testdata from the pinned flmnt release, and the sweep runs both
 // ways: a document the SDL does not accept fails, and an operation the SDL exports that no document sends
 // fails, unless it is named below with the ruling that keeps it out of this machine's CLI.
 var notSentFromHere = map[string]string{
@@ -21,6 +21,12 @@ var notSentFromHere = map[string]string{
 	"tunnelState":       "TQ-1 (de1c73b8): FLMNT-SPEC-SRV-012's guard reads it; `connection tunnel on|off` issues only the commands (TN-3, 44fe5834)",
 	"healthStatus":      "FLMNT-SPEC-HLT-001: read by the node's health probe; EXT-05 names no CLI verb over it",
 	"perToolProvenance": "FLMNT-SPEC-PRV-008, an MCP tool's read; EXT-05 names no CLI verb over it",
+
+	"startRebuild": "rank 205 (#549): `local rebuild` sends it once that rank is built",
+	"startExport":  waitsOnExportsFolder,
+	"startImport":  waitsOnExportsFolder,
+	"exportResult": waitsOnExportsFolder,
+	"importResult": waitsOnExportsFolder,
 
 	"correctMistake":            memoryTool,
 	"createConversationStream":  memoryTool,
@@ -50,6 +56,11 @@ var notSentFromHere = map[string]string{
 	"sliceEvents":               memoryTool,
 	"writeKeyframe":             memoryTool,
 }
+
+// waitsOnExportsFolder is why the export's and the import's doors are not sent: rank 206 (#550), `export` and `import`,
+// prints the archive's host path from the running core's bind of the node's exports folder, which a released node gains
+// with FLMNT-SCAF-38 (rank 203), not yet built in flmnt.
+const waitsOnExportsFolder = "rank 206 (#550): `export` and `import` wait on FLMNT-SCAF-38 (rank 203), the released node's exports folder"
 
 // memoryTool is why a memory operation is not sent from here.
 const memoryTool = "a memory tool's (FLMNT-SPEC-SRV-001): the MCP issues it for its clients through the router; EXT-05 names no CLI verb over it"
@@ -104,7 +115,7 @@ func TestEveryOperationTheSDLExportsIsSentOrNamedAsNotSentFromHere(t *testing.T)
 		}
 	}
 	var exported []string
-	for _, root := range []*ast.Definition{schema.Query, schema.Mutation} {
+	for _, root := range []*ast.Definition{schema.Query, schema.Mutation, schema.Subscription} {
 		if root == nil {
 			continue
 		}
@@ -156,6 +167,8 @@ func TestEveryAnswerTypeDecodesTheSDLsFieldTypes(t *testing.T) {
 		"Parity":          Parity{},
 		"ParityResult":    ParityResult{},
 		"RebuildProgress": RebuildProgress{},
+		"RebuildOutcome":  RebuildOutcome{},
+		"DeletionOutcome": DeletionOutcome{},
 	}
 	for sdlName, value := range pairs {
 		def := schema.Types[sdlName]
