@@ -183,3 +183,95 @@ func (c *Client) StartRebuild(workspaceID string) (RunAnswer, error) {
 	err := c.send(docStartRebuild, map[string]any{"w": workspaceID}, &out)
 	return out.StartRebuild, err
 }
+
+// The export's and the import's run starts and their streamed results (rank 193, FLQ-2; FLMNT-SPEC-SRV-005's
+// subgraph_snapshot_runs.feat and subgraph_snapshot_results.feat), sent by `flmnt export` and `flmnt import` (rank
+// 206). `path` is a bare file name in the node's one exports directory (XQ-1, c927cc37).
+var (
+	docStartExport = register("startExport",
+		`mutation ($p: String!, $w: String) { startExport(path: $p, workspace: $w) { status run } }`)
+	docStartImport = register("startImport",
+		`mutation ($p: String!, $a: String) { startImport(path: $p, as: $a) { status run } }`)
+	docExportResult = register("exportResult",
+		`subscription ($r: ID!) { exportResult(run: $r) { __typename ... on ExportOutcome { run path workspaces streams revisions at } ... on Absence { status detail } } }`)
+	docImportResult = register("importResult",
+		`subscription ($r: ID!) { importResult(run: $r) { __typename ... on ImportOutcome { run path workspaces entries rebuilt { workspace replayed parity { ok differences } } at } ... on Absence { status detail } } }`)
+)
+
+// ExportOutcome is what an export run came to (FLMNT-SPEC-LCY-034): Path is the archive's path inside core,
+// /var/lib/flmnt/exports/<name>.
+type ExportOutcome struct {
+	Run        string   `json:"run"`
+	Path       string   `json:"path"`
+	Workspaces []string `json:"workspaces"`
+	Streams    []string `json:"streams"`
+	Revisions  []int    `json:"revisions"`
+	At         string   `json:"at"`
+}
+
+// ImportedRebuild is one workspace an import run rebuilt, a failed one included.
+type ImportedRebuild struct {
+	Workspace string `json:"workspace"`
+	Replayed  int    `json:"replayed"`
+	Parity    Parity `json:"parity"`
+}
+
+// ImportOutcome is what an import run came to (FLMNT-SPEC-LCY-035).
+type ImportOutcome struct {
+	Run        string            `json:"run"`
+	Path       string            `json:"path"`
+	Workspaces []string          `json:"workspaces"`
+	Entries    int               `json:"entries"`
+	Rebuilt    []ImportedRebuild `json:"rebuilt"`
+	At         string            `json:"at"`
+}
+
+// optional is a GraphQL variable that is null when s is empty.
+func optional(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
+}
+
+// StartExport starts an export of the workspace named (as given, a name or an id), or of every live workspace when
+// workspace is empty, into the bare file name path in the node's exports directory.
+func (c *Client) StartExport(path, workspace string) (RunAnswer, error) {
+	var out struct {
+		StartExport RunAnswer `json:"startExport"`
+	}
+	err := c.send(docStartExport, map[string]any{"p": path, "w": optional(workspace)}, &out)
+	return out.StartExport, err
+}
+
+// StartImport starts an import of the archive at the bare file name path in the node's exports directory, under the
+// name as when one is given.
+func (c *Client) StartImport(path, as string) (RunAnswer, error) {
+	var out struct {
+		StartImport RunAnswer `json:"startImport"`
+	}
+	err := c.send(docStartImport, map[string]any{"p": path, "a": optional(as)}, &out)
+	return out.StartImport, err
+}
+
+// ExportResult waits on exportResult(run) and answers the run's outcome, or its Absence.
+func (c *Client) ExportResult(ctx context.Context, run string) (*ExportOutcome, *Absence, error) {
+	var out struct {
+		ExportResult json.RawMessage `json:"exportResult"`
+	}
+	if err := c.subscribe(ctx, docExportResult, map[string]any{"r": run}, &out); err != nil {
+		return nil, nil, err
+	}
+	return union[ExportOutcome](out.ExportResult, "ExportOutcome")
+}
+
+// ImportResult waits on importResult(run) and answers the run's outcome, or its Absence.
+func (c *Client) ImportResult(ctx context.Context, run string) (*ImportOutcome, *Absence, error) {
+	var out struct {
+		ImportResult json.RawMessage `json:"importResult"`
+	}
+	if err := c.subscribe(ctx, docImportResult, map[string]any{"r": run}, &out); err != nil {
+		return nil, nil, err
+	}
+	return union[ImportOutcome](out.ImportResult, "ImportOutcome")
+}

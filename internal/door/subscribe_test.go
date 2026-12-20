@@ -198,3 +198,30 @@ func TestASilentStreamIsCut(t *testing.T) {
 		t.Fatalf("expected ErrStreamSilent, got %v", err)
 	}
 }
+
+// Rank 206: the export's outcome, as subgraph_snapshot_results.feat predicts it, its path inside core.
+func TestAnExportsOutcomeIsRead(t *testing.T) {
+	c, got := sseDoor(t, 200, "event: next\ndata: {\"data\":{\"exportResult\":{\"__typename\":\"ExportOutcome\",\"run\":\"2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f\",\"path\":\"/var/lib/flmnt/exports/field-notes.flmnt\",\"workspaces\":[\"6f9619ff-8b86-4d11-b42d-00c04fc964ff\"],\"streams\":[\"6f9619ff-8b86-4d11-b42d-00c04fc964ff::domain\"],\"revisions\":[2],\"at\":\"2026-12-14T10:00:04.000Z\"}}}\n\n", completeFrame)
+	outcome, absent, err := c.ExportResult(context.Background(), "2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f")
+	if err != nil || absent != nil {
+		t.Fatalf("err %v, absence %+v", err, absent)
+	}
+	if outcome.Path != "/var/lib/flmnt/exports/field-notes.flmnt" || len(outcome.Workspaces) != 1 || outcome.Revisions[0] != 2 || outcome.At != "2026-12-14T10:00:04.000Z" {
+		t.Fatalf("outcome %+v", outcome)
+	}
+	if !strings.Contains((*got)[0].Query, "exportResult") || (*got)[0].Variables["r"] != "2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f" {
+		t.Fatalf("sent %+v", (*got)[0])
+	}
+}
+
+// Rank 206: the import's outcome, each workspace's rebuild and parity included.
+func TestAnImportsOutcomeIsRead(t *testing.T) {
+	c, _ := sseDoor(t, 200, "event: next\ndata: {\"data\":{\"importResult\":{\"__typename\":\"ImportOutcome\",\"run\":\"3e7a1c2d-4b5e-4f60-8a71-9b2c3d4e5f60\",\"path\":\"/var/lib/flmnt/exports/ledger.flmnt\",\"workspaces\":[\"a3bb189e-8bf9-4888-9912-ace4e6543002\"],\"entries\":1,\"rebuilt\":[{\"workspace\":\"a3bb189e-8bf9-4888-9912-ace4e6543002\",\"replayed\":1,\"parity\":{\"ok\":true,\"differences\":[]}}],\"at\":\"2026-12-14T11:00:02.000Z\"}}}\n\n", completeFrame)
+	outcome, absent, err := c.ImportResult(context.Background(), "3e7a1c2d-4b5e-4f60-8a71-9b2c3d4e5f60")
+	if err != nil || absent != nil {
+		t.Fatalf("err %v, absence %+v", err, absent)
+	}
+	if outcome.Entries != 1 || len(outcome.Rebuilt) != 1 || !outcome.Rebuilt[0].Parity.OK || outcome.Rebuilt[0].Replayed != 1 {
+		t.Fatalf("outcome %+v", outcome)
+	}
+}
