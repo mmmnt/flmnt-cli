@@ -193,6 +193,8 @@ flmnt connection tunnel on|off                                         # declare
 flmnt local parity [--workspace <name or id>]                         # the parity of the workspace's latest finished rebuild
 flmnt local progress [--workspace <name or id>]                       # how many entries that rebuild replayed
 flmnt local rebuild [--workspace <name or id>]                        # rebuild the workspace's projections and wait for the outcome
+flmnt export <path> [--workspace <name or id>]                         # export every workspace, or the one named, to an archive and wait for the outcome
+flmnt import <path> [--as <name>]                                      # import an archive and wait for the outcome
 ```
 
 A person is named by their sub and a tool by its client id, exactly what `flmnt whoami` prints on
@@ -201,6 +203,10 @@ resolved by name or id; `local parity` and `local progress` default to `.flmnt.j
 then the active workspace. `local rebuild` defaults to `project_id`, prints the run id, then waits for the
 run's outcome (its replayed count and parity) and exits 0; a refusal (`RUN_OPEN`, `WRITES_PAUSED`,
 `WORKSPACE_NOT_FOUND`) or an absent outcome exits 1, and Ctrl-C exits 130 with the run still going.
+`export` and `import` wait the same way. A bare `<path>` is a file name in the node's exports folder;
+after an export, any other path receives the archive, moved out of the folder at mode 0600; before an
+import, any other path is copied into the folder at mode 0600 (refused when that name is taken). The folder printed is the one the running core binds; when the
+checkout declares another, the CLI says so, and the declared one takes effect at the next `local up`.
 There is no `--no-wait`. An invite sends one idempotency key per invocation and reuses it if the CLI
 must send again, so an invite that already landed prints "already issued" and no code. `connection
 delete` asks first on a terminal; `--yes` skips the question, and without a terminal it is refused
@@ -251,12 +257,16 @@ all of this in `.flmnt.json`:
 {
   "project_id": "<workspace id>",
   "volumes_path": "~/.flmnt/volumes",
+  "exports_path": "~/.flmnt/exports",
   "compose_files": ["docker/docker-compose.local.yml"],
   "env_file": ".env.local"
 }
 ```
 
-`volumes_path` defaults to `~/.flmnt/volumes`. The CLI keeps everything else it holds for a person under
+`volumes_path` defaults to `~/.flmnt/volumes`. `exports_path`, the folder the node writes archives to, defaults to
+`~/.flmnt/exports`: `local up` makes it at mode 0700 with a `.gitignore` (written once, never
+overwritten), hands it to compose as `FLMNT_EXPORTS_PATH` for core's bind, and refuses an exports folder and volumes
+path that overlap. A relative `exports_path` is read against the directory holding `.flmnt.json`. The CLI keeps everything else it holds for a person under
 `~/.flmnt` too, and moves in whatever an older build left in `~/.filament`.
 
 The node's secrets are minted once into the OS keychain and handed only to the `docker compose` process,
@@ -322,11 +332,13 @@ flmnt whoami --json [--client <tool>]   # the identity as one JSON object (exit 
 # Local harness
 flmnt local up                   # start the local node: the baseline harness + the checkout's compose_files, stores under volumes_path
 flmnt local down                 # stop it; every store's data stays under the volumes path
-flmnt local status               # list its services, each with its health check's state
+flmnt local status               # list its services, each with its health check's state, then the exports folder core binds
 flmnt local compose <args...>    # any other docker compose call on the same stack (a seed job, a restart, logs)
 flmnt local parity [--workspace <name|id>]     # the parity of the workspace's latest finished rebuild
 flmnt local progress [--workspace <name|id>]   # how many entries that rebuild replayed
 flmnt local rebuild [--workspace <name|id>]    # rebuild its projections: prints the run id, then waits for the outcome (Ctrl-C leaves the run going, exit 130)
+flmnt export <path> [--workspace <name|id>]    # write an archive into the exports folder (another path: moved out to it at 0600) and print its full path
+flmnt import <path> [--as <name>]              # read an archive from the exports folder (another path: copied in at 0600 first)
 flmnt local approve <code> [--yes] [--admin-url <url>]   # approve a client's pending sign-in on the local broker for the local login
 
 # Connections (the host, on this machine)
