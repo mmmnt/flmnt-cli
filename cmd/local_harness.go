@@ -168,9 +168,15 @@ var localStatusCmd = &cobra.Command{
 	Use:   "status",
 	Short: "List the local node's services",
 	Long: "Lists the local node's running services with docker compose ps, each with the state of its own health\n" +
-		"check (healthy, starting, unhealthy), the workflow engine's included.",
+		"check (healthy, starting, unhealthy), the workflow engine's included, then the exports folder the running core\n" +
+		"binds, and the folder this checkout declares when it differs (it takes effect at the next `flmnt local up`).",
 	Args: cobra.NoArgs,
-	RunE: func(cmd *cobra.Command, _ []string) error { return runCompose(cmd, []string{"ps"}) },
+	RunE: func(cmd *cobra.Command, _ []string) error {
+		if err := runCompose(cmd, []string{"ps"}); err != nil {
+			return err
+		}
+		return printExportsFolder(cmd.OutOrStdout())
+	},
 }
 
 var localComposeCmd = &cobra.Command{

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/99designs/keyring"
+	"github.com/mmmnt/flmnt-cli/v2/internal/harness"
 	"github.com/mmmnt/flmnt-cli/v2/internal/identity"
 )
 
@@ -94,7 +95,7 @@ func TestLocalDownStopsTheStackAndLeavesTheVolumes(t *testing.T) {
 
 func TestLocalStatusListsTheStacksServices(t *testing.T) {
 	out, home, err := runLocalHarness(t, `{"compose_files":["compose.yml"]}`, "status")
-	if err != nil || out != filepath.Join(home, ".flmnt", "volumes")+"|compose -f <project>/compose.yml ps\n" {
+	if err != nil || !strings.HasPrefix(out, filepath.Join(home, ".flmnt", "volumes")+"|compose -f <project>/compose.yml ps\n") {
 		t.Fatalf("local status: %q (%v)", out, err)
 	}
 }
@@ -172,5 +173,53 @@ func TestLocalUpReadsARelativeExportsPathAgainstTheCheckout(t *testing.T) {
 	out, _, err := runLocalHarness(t, `{"compose_files":["compose.yaml"],"exports_path":"archives"}`, "up")
 	if err != nil || out != "<project>/archives\n" {
 		t.Fatalf("docker got %q (%v)", out, err)
+	}
+}
+
+// stubNodeExports makes the running core bind folder at its exports directory, or bind none when folder is "".
+func stubNodeExports(t *testing.T, folder string) {
+	t.Helper()
+	saved := harness.DockerOutput
+	harness.DockerOutput = func(args ...string) ([]byte, error) {
+		switch {
+		case args[0] == "ps" && folder != "":
+			return []byte("c0ffee\n"), nil
+		case args[0] == "ps":
+			return nil, nil
+		default:
+			return []byte(`[{"Type":"bind","Source":"` + folder + `","Destination":"/var/lib/flmnt/exports"}]`), nil
+		}
+	}
+	t.Cleanup(func() { harness.DockerOutput = saved })
+}
+
+// X5, XP-2 (a): local status prints the folder the running core binds.
+func TestLocalStatusPrintsTheExportsFolderTheRunningCoreBinds(t *testing.T) {
+	exports := t.TempDir()
+	stubNodeExports(t, exports)
+	out, _, err := runLocalHarness(t, `{"compose_files":["compose.yml"],"exports_path":"`+exports+`"}`, "status")
+	if err != nil || !strings.HasSuffix(out, "ps\nExports folder: "+exports+"\n") {
+		t.Fatalf("local status: %q (%v)", out, err)
+	}
+}
+
+// XP-2 (a): when this checkout declares another folder, local status says which one the node uses.
+func TestLocalStatusSaysWhenTheCheckoutDeclaresAnotherExportsFolder(t *testing.T) {
+	node, declared := t.TempDir(), t.TempDir()
+	stubNodeExports(t, node)
+	out, _, err := runLocalHarness(t, `{"compose_files":["compose.yml"],"exports_path":"`+declared+`"}`, "status")
+	want := "Exports folder: " + node + "\nThe node writes archives to " + node + "; this checkout declares " + declared + ", which takes effect at the next `flmnt local up`.\n"
+	if err != nil || !strings.HasSuffix(out, want) {
+		t.Fatalf("local status: %q (%v)", out, err)
+	}
+}
+
+// With no core binding a folder, local status names the declared one and when it takes effect.
+func TestLocalStatusNamesTheDeclaredExportsFolderWhenNoCoreBindsOne(t *testing.T) {
+	stubNodeExports(t, "")
+	out, home, err := runLocalHarness(t, `{"compose_files":["compose.yml"]}`, "status")
+	want := "Exports folder: " + filepath.Join(home, ".flmnt", "exports") + " (declared; no running core binds it: it takes effect at the next `flmnt local up`)\n"
+	if err != nil || !strings.HasSuffix(out, want) {
+		t.Fatalf("local status: %q (%v)", out, err)
 	}
 }
