@@ -133,7 +133,8 @@ var localUpCmd = &cobra.Command{
 		"checked against flmnt's release key every time, before anything runs; a file the key did not sign is\n" +
 		"refused. The merged stack is rendered with docker compose config and refused, with every reason, when\n" +
 		"flmnt's harness.schema.json refuses it or it changes what the baseline holds (FLMNT-ADR-013 N5).\n\n" +
-		"The node's secrets (each store's password, the harness CA, each store's TLS key, and the workflow\n" +
+		"The node's secrets (each store's password, core's and engine's own passwords at the event store and the\n" +
+		"cache, the harness CA, each store's TLS key, and the workflow\n" +
 		"engine's: its database's password, the database's and the engine's TLS keys and the key of core's client\n" +
 		"certificate) are minted once into the OS keychain. Every local command hands them, with the node's local\n" +
 		"identity and the host credential's hash, to the docker compose process alone, as FLMNT_SECRET_ variables;\n" +
