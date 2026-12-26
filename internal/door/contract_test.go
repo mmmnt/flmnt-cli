@@ -22,11 +22,6 @@ var notSentFromHere = map[string]string{
 	"healthStatus":      "FLMNT-SPEC-HLT-001: read by the node's health probe; EXT-05 names no CLI verb over it",
 	"perToolProvenance": "FLMNT-SPEC-PRV-008, an MCP tool's read; EXT-05 names no CLI verb over it",
 
-	"startExport":  waitsOnExportsFolder,
-	"startImport":  waitsOnExportsFolder,
-	"exportResult": waitsOnExportsFolder,
-	"importResult": waitsOnExportsFolder,
-
 	"correctMistake":            memoryTool,
 	"createConversationStream":  memoryTool,
 	"createDomainStream":        memoryTool,
@@ -55,11 +50,6 @@ var notSentFromHere = map[string]string{
 	"sliceEvents":               memoryTool,
 	"writeKeyframe":             memoryTool,
 }
-
-// waitsOnExportsFolder is why the export's and the import's doors are not sent: rank 206 (#550), `export` and `import`,
-// prints the archive's host path from the running core's bind of the node's exports folder, which a released node gains
-// with FLMNT-SCAF-38 (rank 203), not yet built in flmnt.
-const waitsOnExportsFolder = "rank 206 (#550): `export` and `import` wait on FLMNT-SCAF-38 (rank 203), the released node's exports folder"
 
 // memoryTool is why a memory operation is not sent from here.
 const memoryTool = "a memory tool's (FLMNT-SPEC-SRV-001): the MCP issues it for its clients through the router; EXT-05 names no CLI verb over it"

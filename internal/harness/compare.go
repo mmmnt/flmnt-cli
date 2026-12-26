@@ -21,8 +21,11 @@ const holder = "flmnt-secrets"
 
 // BaselineRefusals are N5's reasons harness.schema.json cannot judge, found by comparing the stacked rendering with the
 // baseline's, both as `docker compose config --format json` gives them (FLMNT-HELD-43; flmnt decision 416fb566). It
-// mirrors mmmnt/flmnt's xtask::stack::compare; none means the comparison accepts the stack.
-func BaselineRefusals(baseline, stacked []byte, volumes, checkout string) ([]string, error) {
+// mirrors mmmnt/flmnt's xtask::stack::compare; none means the comparison accepts the stack. Host paths are judged against three
+// roots (FLMNT-ADR-013 amendment of 2026-12-17, X4; XP-4, flmnt decision 6a6be10d): the volumes path, the exports folder
+// and the checkout; only core's mount at its exports directory may lie under the exports folder, no other bind may hold
+// it, and the exports folder and the volumes path may not overlap.
+func BaselineRefusals(baseline, stacked []byte, volumes, exports, checkout string) ([]string, error) {
 	var base, stack rendering
 	if err := json.Unmarshal(baseline, &base); err != nil {
 		return nil, fmt.Errorf("the rendered baseline is not json: %w", err)
@@ -31,6 +34,12 @@ func BaselineRefusals(baseline, stacked []byte, volumes, checkout string) ([]str
 		return nil, fmt.Errorf("the rendered stack is not json: %w", err)
 	}
 	var reasons []string
+	// X4 (XP-4, bound 5 (a)): the exports folder holds archives alone and the volumes path the stores' data alone, so
+	// neither may contain the other. The refusal names both ways out; nothing is moved to make them fit.
+	if under(exports, volumes) || under(volumes, exports) {
+		reasons = append(reasons, fmt.Sprintf("the exports folder %s and the volumes path %s overlap; the volumes path holds the stores' data alone: "+
+			"declare a volumes_path that does not contain the exports folder (the default ~/.flmnt/volumes), or an exports_path outside the volumes path", exports, volumes))
+	}
 	for _, name := range sortedKeys(base.Services) {
 		service, ok := stack.Services[name]
 		if !ok {
@@ -57,7 +66,17 @@ func BaselineRefusals(baseline, stacked []byte, volumes, checkout string) ([]str
 				continue
 			}
 			source, _ := volume["source"].(string)
-			if !inside(source, volumes, checkout) {
+			target, _ := volume["target"].(string)
+			switch {
+			case lexical(source) && under(source, exports):
+				// X4: under the exports folder, core's own mount at its exports directory alone
+				if name != ExportsService || target != ExportsTarget {
+					reasons = append(reasons, fmt.Sprintf("%s: it mounts the exports folder %s at %s; only core does, at %s", name, exports, target, ExportsTarget))
+				}
+			case lexical(source) && under(exports, source):
+				// X4: a bind holding the exports folder reads every archive, wherever the folder is
+				reasons = append(reasons, fmt.Sprintf("%s: it mounts the host path %s, which holds the exports folder %s; only core mounts the exports folder", name, source, exports))
+			case !inside(source, volumes, checkout):
 				reasons = append(reasons, fmt.Sprintf("%s: it mounts the host path %s, outside the volumes path and the checkout", name, source))
 			}
 		}
@@ -68,16 +87,16 @@ func BaselineRefusals(baseline, stacked []byte, volumes, checkout string) ([]str
 			tops = stack.Configs
 		}
 		for _, name := range sortedKeys(tops) {
-			if file, ok := tops[name]["file"].(string); ok && !inside(file, volumes, checkout) {
-				reasons = append(reasons, fmt.Sprintf("%s %s: its file %s is outside the volumes path and the checkout", kind, name, file))
+			if file, ok := tops[name]["file"].(string); ok && (!inside(file, volumes, checkout) || under(file, exports) || under(exports, file)) {
+				reasons = append(reasons, fmt.Sprintf("%s %s: its file %s is outside the volumes path and the checkout, or within the exports folder", kind, name, file))
 			}
 		}
 	}
 	return reasons, nil
 }
 
-// inside is lexical: an absolute path with no ".." that lies under one of the two roots, component by component.
-func inside(path, volumes, checkout string) bool {
+// lexical: an absolute path with no "..".
+func lexical(path string) bool {
 	if !filepath.IsAbs(path) {
 		return false
 	}
@@ -86,7 +105,13 @@ func inside(path, volumes, checkout string) bool {
 			return false
 		}
 	}
-	return under(path, volumes) || under(path, checkout)
+	return true
+}
+
+// inside is lexical: an absolute path with no ".." that lies under the volumes path or the checkout, component by
+// component.
+func inside(path, volumes, checkout string) bool {
+	return lexical(path) && (under(path, volumes) || under(path, checkout))
 }
 
 func under(path, root string) bool {

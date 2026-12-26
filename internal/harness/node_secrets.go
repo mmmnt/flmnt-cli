@@ -18,6 +18,12 @@ import (
 // Stores are the baseline's three stores, each with a password secret of its own name.
 var Stores = []string{"flmnt-eventstore", "flmnt-neo4j", "flmnt-redis"}
 
+// StoreUsers are core's and engine's own users at the event store and the cache, each a password secret of its own
+// name, which the store creates its flmnt-core and flmnt-engine users from and the secrets holder hands only to that
+// service, in place of the store's admin and default credentials (FLMNT-ADR-013 N3 as amended 2026-12-16, FLMNT-SEC-03
+// (b); founder SQ-1, flmnt decision 7a7c24b4). The graph store's one credential stays shared.
+var StoreUsers = []string{"flmnt-eventstore-core", "flmnt-eventstore-engine", "flmnt-redis-core", "flmnt-redis-engine"}
+
 // The workflow engine's (FLMNT-ADR-013 amendment of 2026-12-13, E4, E5; FLMNT-SCAF-32): its database has a password
 // secret of its own name, the database and the engine each a server certificate whose key is the secret <service>-tls-key,
 // and core a client certificate for the engine, CN flmnt-core, written under certs/flmnt-workflow-client/, whose key is
@@ -50,12 +56,12 @@ type NodeSecrets struct {
 	Certs  map[string]string
 }
 
-// EnsureNodeSecrets is every store's password and the workflow database's, the harness CA, each server's TLS key and
-// certificate, and core's client certificate for the workflow engine with its key, each minted into ring the first
-// time and kept after.
+// EnsureNodeSecrets is every store's password, core's and engine's own at the event store and the cache, and the
+// workflow database's, the harness CA, each server's TLS key and certificate, and core's client certificate for the
+// workflow engine with its key, each minted into ring the first time and kept after.
 func EnsureNodeSecrets(ring keyring.Keyring) (NodeSecrets, error) {
 	secrets := NodeSecrets{Values: map[string]string{}, Certs: map[string]string{}}
-	for _, store := range append(append([]string{}, Stores...), WorkflowDB) {
+	for _, store := range append(append(append([]string{}, Stores...), StoreUsers...), WorkflowDB) {
 		value, err := held(ring, nodeKeyPrefix+store, func() (string, error) {
 			pw, err := randomHex(32)
 			if err != nil {

@@ -1,6 +1,6 @@
 {
   "repository": "mmmnt/flmnt",
-  "tag": "v0.2.0",
+  "tag": "v0.3.0",
   "path": "crates/flmnt-core/src/features/subgraph/subgraph.graphql",
   "sha256": "d79a10fcb5be92859d9dc4cecde7d7c43b056161a30b3b2ae1611edbd2a9ea22"
 }

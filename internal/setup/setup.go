@@ -59,6 +59,9 @@ type ProjectConfig struct {
 	// VolumesPath is where the local node keeps every store's data on the host (default ~/.flmnt/volumes,
 	// read by the harness that starts the node); setup preserves it.
 	VolumesPath string `json:"volumes_path,omitempty"`
+	// ExportsPath is the folder the local node writes archives to (default ~/.flmnt/exports; FLMNT-ADR-013 amendment
+	// of 2026-12-17, X1), bound into core by `flmnt local up`; setup preserves it.
+	ExportsPath string `json:"exports_path,omitempty"`
 	// ComposeFiles are the checkout's compose files, stacked in order on flmnt's baseline harness by
 	// `flmnt local`; EnvFile is the env file compose reads with them. Both relative to the checkout.
 	ComposeFiles []string `json:"compose_files,omitempty"`
@@ -192,6 +195,7 @@ func writeProjectConfig(dir string, cfg Config, existing map[string]json.RawMess
 	if b, err := json.Marshal(existing); err == nil && json.Unmarshal(b, &kept) == nil {
 		pc.LocalGraphQLEndpoint = kept.LocalGraphQLEndpoint
 		pc.VolumesPath = kept.VolumesPath
+		pc.ExportsPath = kept.ExportsPath
 		pc.ComposeFiles = kept.ComposeFiles
 		pc.EnvFile = kept.EnvFile
 	}

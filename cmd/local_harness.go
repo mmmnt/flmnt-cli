@@ -32,6 +32,10 @@ func runCompose(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	exports, err := harness.ExportsPath(pc, dir)
+	if err != nil {
+		return err
+	}
 	if len(args) > 0 && args[0] == "up" {
 		if err := fetchPinnedBaseline(); err != nil {
 			return err
@@ -80,6 +84,9 @@ func runCompose(cmd *cobra.Command, args []string) error {
 		secrets.Values["flmnt-host-credential"] = harness.HostCredentialHash(cred)
 	}
 	env := append(os.Environ(), "FLMNT_VOLUMES="+volumes, "FLMNT_VOLUMES_PATH="+volumes)
+	// the person's exports folder, which the release binds read-write into core alone and requires on every render
+	// (FLMNT-ADR-013 amendment of 2026-12-17, X1, X2)
+	env = append(env, "FLMNT_EXPORTS_PATH="+exports)
 	// flmnt's own services and the secrets holder run as the node user, numeric (ADR-013 P3, CP-13), and the holder's
 	// volumes belong to that user (SL-1 as amended, option B, flmnt decision 228bdd51): this person's own ids, unless
 	// the environment already declares them. Root is refused by N5, which allows no user 0.
@@ -92,7 +99,11 @@ func runCompose(cmd *cobra.Command, args []string) error {
 	// the node's secrets go to this compose process alone, from the keychain, on every call (ADR-013 SL-1)
 	env = append(env, secrets.Env()...)
 	if len(args) > 0 && args[0] == "up" {
-		if err := judgeStack(dir, pc, volumes, env); err != nil {
+		if err := judgeStack(dir, pc, volumes, exports, env); err != nil {
+			return err
+		}
+		// made after the stack is judged, so a refused stack leaves nothing behind; compose never makes it (X1, X2)
+		if err := harness.MakeExportsDir(exports); err != nil {
 			return err
 		}
 	}
@@ -122,7 +133,8 @@ var localUpCmd = &cobra.Command{
 		"checked against flmnt's release key every time, before anything runs; a file the key did not sign is\n" +
 		"refused. The merged stack is rendered with docker compose config and refused, with every reason, when\n" +
 		"flmnt's harness.schema.json refuses it or it changes what the baseline holds (FLMNT-ADR-013 N5).\n\n" +
-		"The node's secrets (each store's password, the harness CA, each store's TLS key, and the workflow\n" +
+		"The node's secrets (each store's password, core's and engine's own passwords at the event store and the\n" +
+		"cache, the harness CA, each store's TLS key, and the workflow\n" +
 		"engine's: its database's password, the database's and the engine's TLS keys and the key of core's client\n" +
 		"certificate) are minted once into the OS keychain. Every local command hands them, with the node's local\n" +
 		"identity and the host credential's hash, to the docker compose process alone, as FLMNT_SECRET_ variables;\n" +
@@ -157,9 +169,15 @@ var localStatusCmd = &cobra.Command{
 	Use:   "status",
 	Short: "List the local node's services",
 	Long: "Lists the local node's running services with docker compose ps, each with the state of its own health\n" +
-		"check (healthy, starting, unhealthy), the workflow engine's included.",
+		"check (healthy, starting, unhealthy), the workflow engine's included, then the exports folder the running core\n" +
+		"binds, and the folder this checkout declares when it differs (it takes effect at the next `flmnt local up`).",
 	Args: cobra.NoArgs,
-	RunE: func(cmd *cobra.Command, _ []string) error { return runCompose(cmd, []string{"ps"}) },
+	RunE: func(cmd *cobra.Command, _ []string) error {
+		if err := runCompose(cmd, []string{"ps"}); err != nil {
+			return err
+		}
+		return printExportsFolder(cmd.OutOrStdout())
+	},
 }
 
 var localComposeCmd = &cobra.Command{
@@ -177,7 +195,7 @@ func init() {
 // judgeStack renders the stack `local up` is about to run, as Compose merges it, and refuses it before anything runs
 // when harness.schema.json refuses the rendering (FLMNT-ADR-013 N5). A checkout with no baseline cached runs its own
 // files, which N5 does not govern.
-func judgeStack(dir string, pc *setup.ProjectConfig, volumes string, env []string) error {
+func judgeStack(dir string, pc *setup.ProjectConfig, volumes, exports string, env []string) error {
 	baseline, err := harness.Baseline()
 	if err != nil {
 		return err
@@ -197,7 +215,7 @@ func judgeStack(dir string, pc *setup.ProjectConfig, volumes string, env []strin
 	if err != nil {
 		return err
 	}
-	held, err := harness.BaselineRefusals(rendered, stacked, volumes, dir)
+	held, err := harness.BaselineRefusals(rendered, stacked, volumes, exports, dir)
 	if err != nil {
 		return err
 	}
