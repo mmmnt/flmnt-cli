@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "contracts/adrs/harness.schema.json",
   "title": "HarnessServices",
-  "description": "FLMNT-ADR-013 \u00a71, N1 to N5 and P1 to P3: the OUTPUT OF `docker compose config --format json` for the baseline, or for the baseline stacked with a checkout's files (the rendered form: networks and secrets as maps and lists of objects, ports in long form, an unused network dropped, `env_file` folded into `environment`). Every image pinned by digest; only the MCP and the router publish, and only on 127.0.0.1; the stores, core, engine and the probe on the internal network alone, the secrets holder on none; the MCP and the router on both; the baseline's secrets sourced from the environment of the `docker compose` process (each names a FLMNT_SECRET_ variable, never a host file or an inline value; amendment of 2026-12-12, SL-1) and no secret-named environment value; nothing privileged, on the host network, adding capabilities or mounting the Docker socket. A service a checkout adds sits on the edge network alone. Compose drops a network no service uses, so `flmnt-edge` is not required until the MCP or the router exists, and where present is not internal. That a stacked result leaves each baseline service's image, networks, secrets and ports as the baseline has them is a comparison of two files, tested by the fixture stacks, not stated here. Each service declares its listeners in `expose` (the stores' upstream defaults 2113, 7687 and 6379; core 4001, engine 4002, the MCP 8000, the router 4000; the probe none; the router's guard none of its own, in the router's network namespace on its 4000, the router then on 127.0.0.1:4010, FLMNT-SPEC-SRV-012), and flmnt's own four images, with the probe that runs core's, run non-root, read-only, with all capabilities dropped and no new privileges. Compose cannot hand such a secret to a read-only service, so core and engine take none: the secrets holder, flmnt-secrets, is handed theirs and copies each consumer's own into that consumer's tmpfs volume, which that consumer alone mounts, read-only, at /run/secrets; no other service mounts either volume, takes a secret of the baseline, shares a process namespace or borrows another's volumes, and the holder runs on no network with no capability and writes nothing but those volumes (amendment of 2026-12-12 to SL-1, option B; founder \"go b; make sure that service is locked down and permissive to only planned consumers\", flmnt decision 228bdd51). Rewritten for the rendered form by the third amendment of 2026-11-12 to FLMNT-ADR-013 (Accepted, founder 2026-11-12). The workflow engine, its database and its schema job join the baseline (FLMNT-ADR-013 amendment, accepted 2026-12-12 (flmnt decision 0cbd7760; FLMNT-SCAF-32)): upstream images, hardened as the stores are (a numeric non-root user, every capability dropped, no new privileges, nothing published), each on its own exact networks: `flmnt-workflow`, internal, holds core and the engine alone, where the engine's frontend listens on 7233 (E3, path P18); `flmnt-workflow-store`, internal, holds the engine, the schema job and the database alone, where the database listens on 5432 (P19). No other service joins either, and no stack publishes 7233 or 5432 (E9). Core waits for the engine's health (E2), and the holder hands core the key of its client certificate for the engine (E5).",
+  "description": "FLMNT-ADR-013 \u00a71, N1 to N5 and P1 to P3: the OUTPUT OF `docker compose config --format json` for the baseline, or for the baseline stacked with a checkout's files (the rendered form: networks and secrets as maps and lists of objects, ports in long form, an unused network dropped, `env_file` folded into `environment`). Every image pinned by digest; only the MCP and the router publish, and only on 127.0.0.1; the stores, core, engine and the probe on the internal network alone, the secrets holder on none; the MCP and the router on both; the baseline's secrets sourced from the environment of the `docker compose` process (each names a FLMNT_SECRET_ variable, never a host file or an inline value; amendment of 2026-12-12, SL-1) and no secret-named environment value; nothing privileged, on the host network, adding capabilities or mounting the Docker socket. A service a checkout adds sits on the edge network alone. Compose drops a network no service uses, so `flmnt-edge` is not required until the MCP or the router exists, and where present is not internal. That a stacked result leaves each baseline service's image, networks, secrets and ports as the baseline has them is a comparison of two files, tested by the fixture stacks, not stated here. Each service declares its listeners in `expose` (the stores' upstream defaults 2113, 7687 and 6379; core 4001, engine 4002, the MCP 8000, the router 4000; the probe none; the router's guard none of its own, in the router's network namespace on its 4000, the router then on 127.0.0.1:4010, FLMNT-SPEC-SRV-012), and flmnt's own four images, with the probe that runs core's, run non-root, read-only, with all capabilities dropped and no new privileges. Compose cannot hand such a secret to a read-only service, so core and engine take none: the secrets holder, flmnt-secrets, is handed theirs and copies each consumer's own into that consumer's tmpfs volume, which that consumer alone mounts, read-only, at /run/secrets; no other service mounts either volume, takes a secret of the baseline, shares a process namespace or borrows another's volumes, and the holder runs on no network with no capability and writes nothing but those volumes (amendment of 2026-12-12 to SL-1, option B; founder \"go b; make sure that service is locked down and permissive to only planned consumers\", flmnt decision 228bdd51). Rewritten for the rendered form by the third amendment of 2026-11-12 to FLMNT-ADR-013 (Accepted, founder 2026-11-12). The workflow engine, its database and its schema job join the baseline (FLMNT-ADR-013 amendment, accepted 2026-12-12 (flmnt decision 0cbd7760; FLMNT-SCAF-32)): upstream images, hardened as the stores are (a numeric non-root user, every capability dropped, no new privileges, nothing published), each on its own exact networks: `flmnt-workflow`, internal, holds core and the engine alone, where the engine's frontend listens on 7233 (E3, path P18); `flmnt-workflow-store`, internal, holds the engine, the schema job and the database alone, where the database listens on 5432 (P19). No other service joins either, and no stack publishes 7233 or 5432 (E9). Core waits for the engine's health (E2), and the holder hands core the key of its client certificate for the engine (E5). The integration tier's overlay adds, test-only, the reference remote end and its own router (FLMNT-SCAF-37 B8; FLMNT-ADR-009 as amended 2026-12-17, Decision 13), neither required since no node runs them: both on `flmnt-remote`, internal, alone, which no node service joins, publishing nothing, the reference end on 4010 and 4011 and its router on 4000.",
   "type": "object",
   "required": [
     "services",
@@ -65,6 +65,18 @@
               "const": true
             }
           }
+        },
+        "flmnt-remote": {
+          "description": "internal: the reference remote end and its own router alone, which the integration tier's overlay adds and a node never runs (FLMNT-SCAF-37 B8; FLMNT-ADR-009 as amended 2026-12-17, Decision 13, \"outside the node's internal network\"); every node service's networks are an exact list without it",
+          "type": "object",
+          "required": [
+            "internal"
+          ],
+          "properties": {
+            "internal": {
+              "const": true
+            }
+          }
         }
       }
     },
@@ -76,7 +88,11 @@
         "flmnt-redis",
         "flmnt-workflow-db",
         "flmnt-workflow-db-tls-key",
-        "flmnt-workflow-tls-key"
+        "flmnt-workflow-tls-key",
+        "flmnt-eventstore-core",
+        "flmnt-eventstore-engine",
+        "flmnt-redis-core",
+        "flmnt-redis-engine"
       ],
       "additionalProperties": {
         "description": "A secret a checkout adds: from a file (N5 bounds it to the volumes path and the checkout) or from the environment, never written into the file.",
@@ -107,6 +123,18 @@
           "$ref": "#/$defs/ownSecret"
         },
         "flmnt-redis": {
+          "$ref": "#/$defs/ownSecret"
+        },
+        "flmnt-eventstore-core": {
+          "$ref": "#/$defs/ownSecret"
+        },
+        "flmnt-eventstore-engine": {
+          "$ref": "#/$defs/ownSecret"
+        },
+        "flmnt-redis-core": {
+          "$ref": "#/$defs/ownSecret"
+        },
+        "flmnt-redis-engine": {
           "$ref": "#/$defs/ownSecret"
         },
         "flmnt-local-identity": {
@@ -163,6 +191,9 @@
             },
             {
               "$ref": "#/$defs/noSecretsMount"
+            },
+            {
+              "$ref": "#/$defs/noExportsMount"
             }
           ],
           "properties": {
@@ -186,7 +217,7 @@
                   "source"
                 ]
               },
-              "description": "the store's credential and its TLS key, each a secret (ADR-013 N2 and the harness CA amendment, as amended 2026-12-12, SL-1)",
+              "description": "the store's credential and its TLS key, each a secret (ADR-013 N2 and the harness CA amendment, as amended 2026-12-12, SL-1); and core's and engine's own users' passwords, flmnt-eventstore-core and flmnt-eventstore-engine, from which the store creates their users (N3 as amended 2026-12-16; founder, SQ-1, flmnt decision 7a7c24b4)",
               "allOf": [
                 {
                   "contains": {
@@ -207,6 +238,32 @@
                     "properties": {
                       "source": {
                         "const": "flmnt-eventstore-tls-key"
+                      }
+                    },
+                    "required": [
+                      "source"
+                    ]
+                  }
+                },
+                {
+                  "contains": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "const": "flmnt-eventstore-core"
+                      }
+                    },
+                    "required": [
+                      "source"
+                    ]
+                  }
+                },
+                {
+                  "contains": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "const": "flmnt-eventstore-engine"
                       }
                     },
                     "required": [
@@ -240,6 +297,9 @@
             },
             {
               "$ref": "#/$defs/noSecretsMount"
+            },
+            {
+              "$ref": "#/$defs/noExportsMount"
             }
           ],
           "properties": {
@@ -317,6 +377,9 @@
             },
             {
               "$ref": "#/$defs/noSecretsMount"
+            },
+            {
+              "$ref": "#/$defs/noExportsMount"
             }
           ],
           "properties": {
@@ -340,7 +403,7 @@
                   "source"
                 ]
               },
-              "description": "the store's credential and its TLS key, each a secret (ADR-013 N2 and the harness CA amendment, as amended 2026-12-12, SL-1)",
+              "description": "the store's credential and its TLS key, each a secret (ADR-013 N2 and the harness CA amendment, as amended 2026-12-12, SL-1); and core's and engine's own users' passwords, flmnt-redis-core and flmnt-redis-engine, from which the store creates their users (N3 as amended 2026-12-16; founder, SQ-1, flmnt decision 7a7c24b4)",
               "allOf": [
                 {
                   "contains": {
@@ -361,6 +424,32 @@
                     "properties": {
                       "source": {
                         "const": "flmnt-redis-tls-key"
+                      }
+                    },
+                    "required": [
+                      "source"
+                    ]
+                  }
+                },
+                {
+                  "contains": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "const": "flmnt-redis-core"
+                      }
+                    },
+                    "required": [
+                      "source"
+                    ]
+                  }
+                },
+                {
+                  "contains": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "const": "flmnt-redis-engine"
                       }
                     },
                     "required": [
@@ -398,6 +487,9 @@
             },
             {
               "$ref": "#/$defs/upstreamHardened"
+            },
+            {
+              "$ref": "#/$defs/noExportsMount"
             }
           ],
           "properties": {
@@ -488,6 +580,9 @@
             },
             {
               "$ref": "#/$defs/upstreamHardened"
+            },
+            {
+              "$ref": "#/$defs/noExportsMount"
             }
           ],
           "properties": {
@@ -564,6 +659,9 @@
             },
             {
               "$ref": "#/$defs/upstreamHardened"
+            },
+            {
+              "$ref": "#/$defs/noExportsMount"
             }
           ],
           "properties": {
@@ -707,64 +805,124 @@
               ]
             },
             "volumes": {
-              "description": "its own secrets alone, from the holder's flmnt-secrets-core, mounted read-only at /run/secrets, and no compose secret, which compose cannot hand a read-only service (SL-1 as amended 2026-12-12, option B; founder \"go b; make sure that service is locked down and permissive to only planned consumers\", flmnt decision 228bdd51): the three stores' credentials, the node's local identity (CP-7 370cb8d5) and the host credential's SHA-256 (FLMNT-SCAF-28; MR-12); and, since FLMNT-SCAF-32, the key of its client certificate for the engine, flmnt-workflow-client-key (E5)",
+              "description": "its own secrets alone, from the holder's flmnt-secrets-core, mounted read-only at /run/secrets, and no compose secret, which compose cannot hand a read-only service (SL-1 as amended 2026-12-12, option B; founder \"go b; make sure that service is locked down and permissive to only planned consumers\", flmnt decision 228bdd51): the three stores' credentials, the node's local identity (CP-7 370cb8d5) and the host credential's SHA-256 (FLMNT-SCAF-28; MR-12); and, since FLMNT-SCAF-32, the key of its client certificate for the engine, flmnt-workflow-client-key (E5); and the node's exports folder (FLMNT-ADR-013 amendment of 2026-12-17, X2 and X4; founder Q2, flmnt decision 1f8fcc61): the person's folder bound read-write at /var/lib/flmnt/exports, its only durable write path, which compose never creates (`bind.create_host_path` false)",
               "type": "array",
-              "contains": {
-                "type": "object",
-                "required": [
-                  "type",
-                  "source",
-                  "target",
-                  "read_only"
-                ],
-                "properties": {
-                  "type": {
-                    "const": "volume"
-                  },
-                  "source": {
-                    "const": "flmnt-secrets-core"
-                  },
-                  "target": {
-                    "const": "/run/secrets"
-                  },
-                  "read_only": {
-                    "const": true
-                  }
-                }
-              },
               "items": {
-                "if": {
-                  "type": "object",
-                  "required": [
-                    "source"
-                  ],
-                  "properties": {
-                    "source": {
-                      "enum": [
-                        "flmnt-secrets-core",
-                        "flmnt-secrets-engine"
-                      ]
+                "allOf": [
+                  {
+                    "if": {
+                      "type": "object",
+                      "required": [
+                        "source"
+                      ],
+                      "properties": {
+                        "source": {
+                          "enum": [
+                            "flmnt-secrets-core",
+                            "flmnt-secrets-engine"
+                          ]
+                        }
+                      }
+                    },
+                    "then": {
+                      "type": "object",
+                      "required": [
+                        "read_only"
+                      ],
+                      "properties": {
+                        "source": {
+                          "const": "flmnt-secrets-core"
+                        },
+                        "target": {
+                          "const": "/run/secrets"
+                        },
+                        "read_only": {
+                          "const": true
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "type": "object",
+                      "required": [
+                        "target"
+                      ],
+                      "properties": {
+                        "target": {
+                          "const": "/var/lib/flmnt/exports"
+                        }
+                      }
+                    },
+                    "then": {
+                      "type": "object",
+                      "required": [
+                        "type"
+                      ],
+                      "properties": {
+                        "type": {
+                          "const": "bind"
+                        },
+                        "read_only": {
+                          "const": false
+                        },
+                        "bind": {
+                          "type": "object",
+                          "properties": {
+                            "create_host_path": {
+                              "const": false
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "allOf": [
+                {
+                  "contains": {
+                    "type": "object",
+                    "required": [
+                      "type",
+                      "source",
+                      "target",
+                      "read_only"
+                    ],
+                    "properties": {
+                      "type": {
+                        "const": "volume"
+                      },
+                      "source": {
+                        "const": "flmnt-secrets-core"
+                      },
+                      "target": {
+                        "const": "/run/secrets"
+                      },
+                      "read_only": {
+                        "const": true
+                      }
                     }
                   }
                 },
-                "then": {
-                  "type": "object",
-                  "required": [
-                    "read_only"
-                  ],
-                  "properties": {
-                    "source": {
-                      "const": "flmnt-secrets-core"
-                    },
-                    "target": {
-                      "const": "/run/secrets"
-                    },
-                    "read_only": {
-                      "const": true
+                {
+                  "contains": {
+                    "type": "object",
+                    "required": [
+                      "type",
+                      "target"
+                    ],
+                    "properties": {
+                      "type": {
+                        "const": "bind"
+                      },
+                      "target": {
+                        "const": "/var/lib/flmnt/exports"
+                      }
                     }
                   }
                 }
-              }
+              ]
             },
             "depends_on": {
               "type": "object",
@@ -797,6 +955,30 @@
                   "description": "core does not start before its engine is healthy (E2)"
                 }
               }
+            },
+            "environment": {
+              "description": "its own user at the event store and at the cache, flmnt-core, each with its own secret from the holder, never the store's admin, the cache's default user or flmnt-engine's (FLMNT-ADR-013 N3 as amended 2026-12-16; founder, SQ-1, flmnt decision 7a7c24b4). This separates the two services' credentials, not their privileges: at the event store both users are in $admins, since both read $all",
+              "type": "object",
+              "required": [
+                "FLMNT_LOG_USER",
+                "FLMNT_LOG_PASSWORD_FILE",
+                "FLMNT_CACHE_USER",
+                "FLMNT_CACHE_PASSWORD_FILE"
+              ],
+              "properties": {
+                "FLMNT_LOG_USER": {
+                  "const": "flmnt-core"
+                },
+                "FLMNT_LOG_PASSWORD_FILE": {
+                  "const": "/run/secrets/flmnt-eventstore-core"
+                },
+                "FLMNT_CACHE_USER": {
+                  "const": "flmnt-core"
+                },
+                "FLMNT_CACHE_PASSWORD_FILE": {
+                  "const": "/run/secrets/flmnt-redis-core"
+                }
+              }
             }
           },
           "not": {
@@ -817,7 +999,8 @@
             "networks",
             "expose",
             "volumes",
-            "depends_on"
+            "depends_on",
+            "environment"
           ]
         },
         "flmnt-engine": {
@@ -827,6 +1010,9 @@
             },
             {
               "$ref": "#/$defs/ownService"
+            },
+            {
+              "$ref": "#/$defs/noExportsMount"
             }
           ],
           "properties": {
@@ -924,6 +1110,30 @@
                   }
                 }
               }
+            },
+            "environment": {
+              "description": "its own user at the event store and at the cache, flmnt-engine, each with its own secret from the holder, never the store's admin, the cache's default user or flmnt-core's (FLMNT-ADR-013 N3 as amended 2026-12-16; founder, SQ-1, flmnt decision 7a7c24b4). This separates the two services' credentials, not their privileges: at the event store both users are in $admins, since both read $all",
+              "type": "object",
+              "required": [
+                "FLMNT_LOG_USER",
+                "FLMNT_LOG_PASSWORD_FILE",
+                "FLMNT_CACHE_USER",
+                "FLMNT_CACHE_PASSWORD_FILE"
+              ],
+              "properties": {
+                "FLMNT_LOG_USER": {
+                  "const": "flmnt-engine"
+                },
+                "FLMNT_LOG_PASSWORD_FILE": {
+                  "const": "/run/secrets/flmnt-eventstore-engine"
+                },
+                "FLMNT_CACHE_USER": {
+                  "const": "flmnt-engine"
+                },
+                "FLMNT_CACHE_PASSWORD_FILE": {
+                  "const": "/run/secrets/flmnt-redis-engine"
+                }
+              }
             }
           },
           "not": {
@@ -944,7 +1154,8 @@
             "networks",
             "expose",
             "volumes",
-            "depends_on"
+            "depends_on",
+            "environment"
           ]
         },
         "flmnt-probe": {
@@ -957,6 +1168,9 @@
             },
             {
               "$ref": "#/$defs/noSecretsMount"
+            },
+            {
+              "$ref": "#/$defs/noExportsMount"
             }
           ],
           "properties": {
@@ -1013,6 +1227,9 @@
             },
             {
               "$ref": "#/$defs/noBaselineSecret"
+            },
+            {
+              "$ref": "#/$defs/noExportsMount"
             }
           ],
           "properties": {
@@ -1079,6 +1296,9 @@
             },
             {
               "$ref": "#/$defs/noBaselineSecret"
+            },
+            {
+              "$ref": "#/$defs/noExportsMount"
             }
           ],
           "properties": {
@@ -1187,6 +1407,9 @@
             },
             {
               "$ref": "#/$defs/noBaselineSecret"
+            },
+            {
+              "$ref": "#/$defs/noExportsMount"
             }
           ],
           "properties": {
@@ -1248,6 +1471,9 @@
           "allOf": [
             {
               "$ref": "#/$defs/service"
+            },
+            {
+              "$ref": "#/$defs/noExportsMount"
             }
           ],
           "properties": {
@@ -1313,13 +1539,16 @@
                 "properties": {
                   "source": {
                     "enum": [
-                      "flmnt-eventstore",
+                      "flmnt-eventstore-core",
+                      "flmnt-eventstore-engine",
                       "flmnt-neo4j",
-                      "flmnt-redis",
+                      "flmnt-redis-core",
+                      "flmnt-redis-engine",
                       "flmnt-local-identity",
                       "flmnt-host-credential",
                       "flmnt-workflow-client-key"
-                    ]
+                    ],
+                    "description": "the secrets core and engine read: their own users' at the event store and the cache, never the stores' admin or default credential (N3 as amended 2026-12-16), the graph store's shared one, the node's local identity, the host credential's hash and core's client key for the engine"
                   },
                   "mode": {
                     "description": "0400: only the node user reads its copy (compose renders the octal string; an older rendering, the number)",
@@ -1371,6 +1600,129 @@
             "secrets",
             "healthcheck"
           ]
+        },
+        "flmnt-remote-ref": {
+          "description": "The reference remote end (FLMNT-SCAF-37 B8; FLMNT-ADR-009 as amended 2026-12-17, Decision 13): test-only, never in a release, added by the integration tier's overlay alone and built from the checkout for each run, so its image is that build's local tag, which no registry serves. On flmnt-remote alone, outside the node's internal network: its GraphQL listener on 4010, which its own router federates, and its control listener on 4011, through which the integration tier's spec host seeds its store and reads its request log; publishing nothing, mounting nothing, handed no secret; hardened as flmnt's own images are.",
+          "allOf": [
+            {
+              "$ref": "#/$defs/ownService"
+            },
+            {
+              "$ref": "#/$defs/noSecretsMount"
+            },
+            {
+              "$ref": "#/$defs/noBaselineSecret"
+            }
+          ],
+          "required": [
+            "image",
+            "networks"
+          ],
+          "properties": {
+            "image": {
+              "const": "flmnt-remote-ref:local"
+            },
+            "networks": {
+              "type": "object",
+              "required": [
+                "flmnt-remote"
+              ],
+              "propertyNames": {
+                "enum": [
+                  "flmnt-remote"
+                ]
+              }
+            },
+            "expose": {
+              "const": [
+                "4010",
+                "4011"
+              ]
+            },
+            "ports": {
+              "maxItems": 0
+            },
+            "volumes": {
+              "maxItems": 0
+            },
+            "secrets": {
+              "maxItems": 0
+            },
+            "privileged": {
+              "const": false
+            },
+            "cap_add": {
+              "maxItems": 0
+            }
+          },
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "network_mode"
+                ]
+              },
+              {
+                "required": [
+                  "pid"
+                ]
+              },
+              {
+                "required": [
+                  "env_file"
+                ]
+              },
+              {
+                "required": [
+                  "volumes_from"
+                ]
+              }
+            ]
+          }
+        },
+        "flmnt-remote-router": {
+          "description": "The reference remote end's own router (FLMNT-SCAF-37 B8; FLMNT-ADR-009 as amended 2026-12-17, Decision 13, \"behind a router of its own that wgc composes\"): the upstream Cosmo router image by its locked digest, configured by the file and router.json the integration tier writes under the run's volumes path from the SDL the reference end serves; on flmnt-remote alone, its one listener on 4000, publishing nothing, handed no secret; hardened as the stores are.",
+          "allOf": [
+            {
+              "$ref": "#/$defs/service"
+            },
+            {
+              "$ref": "#/$defs/noSecretsMount"
+            },
+            {
+              "$ref": "#/$defs/noBaselineSecret"
+            },
+            {
+              "$ref": "#/$defs/upstreamHardened"
+            }
+          ],
+          "required": [
+            "networks"
+          ],
+          "properties": {
+            "networks": {
+              "type": "object",
+              "required": [
+                "flmnt-remote"
+              ],
+              "propertyNames": {
+                "enum": [
+                  "flmnt-remote"
+                ]
+              }
+            },
+            "expose": {
+              "const": [
+                "4000"
+              ]
+            },
+            "ports": {
+              "maxItems": 0
+            },
+            "secrets": {
+              "maxItems": 0
+            }
+          }
         }
       },
       "additionalProperties": {
@@ -1529,6 +1881,9 @@
         },
         {
           "$ref": "#/$defs/noBaselineSecret"
+        },
+        {
+          "$ref": "#/$defs/noExportsMount"
         }
       ],
       "properties": {
@@ -1735,8 +2090,34 @@
                     "flmnt-workflow-db",
                     "flmnt-workflow-db-tls-key",
                     "flmnt-workflow-tls-key",
-                    "flmnt-workflow-client-key"
+                    "flmnt-workflow-client-key",
+                    "flmnt-eventstore-core",
+                    "flmnt-eventstore-engine",
+                    "flmnt-redis-core",
+                    "flmnt-redis-engine"
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "noExportsMount": {
+      "description": "Every service but core leaves the node's exports folder (FLMNT-ADR-013 amendment of 2026-12-17, X2 and X4; founder Q2, flmnt decision 1f8fcc61) alone: none mounts anything at /var/lib/flmnt/exports. That a bind's host source does not contain or lie within the exports folder is a comparison of paths, `xtask::stack::compare`'s third root, not stated here.",
+      "type": "object",
+      "properties": {
+        "volumes": {
+          "type": "array",
+          "items": {
+            "not": {
+              "type": "object",
+              "required": [
+                "target"
+              ],
+              "properties": {
+                "target": {
+                  "const": "/var/lib/flmnt/exports"
                 }
               }
             }

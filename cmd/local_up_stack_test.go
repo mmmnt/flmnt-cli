@@ -1,31 +1,30 @@
 package cmd
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/mmmnt/flmnt-cli/v2/internal/harness"
 )
 
 // stackStub answers `docker compose ... config --format json` with a rendering from internal/harness/testdata/stacks,
-// made by Compose itself from mmmnt/flmnt's compose.yaml and tests/stacks (FLMNT-SEC-16's fixtures): the baseline's
-// alone when one file is given, the stacked one otherwise; its /VOLUMES and /CHECKOUT become the run's own paths.
+// made by Compose itself from the pinned release's compose.yaml and mmmnt/flmnt's tests/stacks (FLMNT-SEC-16's
+// fixtures; scripts/render-fixture-stacks.sh): the release's alone when one file is given, the stacked one otherwise;
+// its /HOME/.flmnt/volumes, /HOME/.flmnt/exports and /CHECKOUT become the run's own paths.
 const stackStub = `#!/bin/sh
 case "$*" in
 *" config --format json"*)
   n=$(printf '%s\n' "$@" | grep -c '^-f$')
   if [ "$n" -gt 1 ]; then f="$FAKE_STACK_JSON"; else f="$FAKE_BASE_JSON"; fi
-  sed -e "s|/CHECKOUT|$(pwd)|g" -e "s|/VOLUMES|$FLMNT_VOLUMES_PATH|g" "$f" ;;
+  sed -e "s|/CHECKOUT|$(pwd)|g" -e "s|/HOME/.flmnt/volumes|$FLMNT_VOLUMES_PATH|g" \
+    -e "s|/HOME/.flmnt/exports|$FLMNT_EXPORTS_PATH|g" "$f" ;;
 version*) echo 29.0.0 ;;
 *) echo "$FLMNT_VOLUMES|$*" ;;
 esac
 `
 
 // judgedStack runs `flmnt local up` on a signed baseline with the checkout's compose.yaml stacked on it, Compose
-// rendering the named fixture, and the schema as flmnt's own test holds it while the baseline lacks its services.
+// rendering the named fixture.
 func judgedStack(t *testing.T, fixture string) (string, error) {
 	t.Helper()
 	release := newSigner(t)
@@ -36,7 +35,7 @@ func judgedStack(t *testing.T, fixture string) (string, error) {
 	return out, err
 }
 
-// composeRenders makes the stub docker render the named fixture as the stacked result, and the baseline's rendering alone.
+// composeRenders makes the stub docker render the named fixture as the stacked result, and the release's rendering alone.
 func composeRenders(t *testing.T, fixture string) {
 	t.Helper()
 	stub := dockerStub
@@ -45,31 +44,6 @@ func composeRenders(t *testing.T, fixture string) {
 	stacks, _ := filepath.Abs(filepath.Join("..", "internal", "harness", "testdata", "stacks"))
 	t.Setenv("FAKE_BASE_JSON", filepath.Join(stacks, "baseline.json"))
 	t.Setenv("FAKE_STACK_JSON", filepath.Join(stacks, fixture+".json"))
-	schemaWithoutTheServicesTheBaselineLacks(t)
-}
-
-func schemaWithoutTheServicesTheBaselineLacks(t *testing.T) {
-	t.Helper()
-	var schema map[string]any
-	if err := json.Unmarshal([]byte(harness.Schema), &schema); err != nil {
-		t.Fatal(err)
-	}
-	services := schema["properties"].(map[string]any)["services"].(map[string]any)
-	var kept []any
-	for _, name := range services["required"].([]any) {
-		if !strings.HasPrefix(name.(string), "flmnt-") || name == "flmnt-eventstore" || name == "flmnt-neo4j" || name == "flmnt-redis" ||
-			strings.HasPrefix(name.(string), "flmnt-workflow") {
-			kept = append(kept, name)
-		}
-	}
-	services["required"] = kept
-	raw, err := json.Marshal(schema)
-	if err != nil {
-		t.Fatal(err)
-	}
-	orig := harness.Schema
-	harness.Schema = string(raw)
-	t.Cleanup(func() { harness.Schema = orig })
 }
 
 func TestLocalUpRefusesAStackedResultTheHarnessSchemaRefusesAndRunsNothing(t *testing.T) {

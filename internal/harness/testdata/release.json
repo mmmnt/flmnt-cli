@@ -1,73 +1,89 @@
 {
-  "name": "flmnt",
+  "name": "tmp0h1rnepfs5",
   "networks": {
     "flmnt-edge": {
-      "name": "flmnt_flmnt-edge",
+      "name": "tmp0h1rnepfs5_flmnt-edge",
       "ipam": {}
     },
     "flmnt-internal": {
-      "name": "flmnt_flmnt-internal",
+      "name": "tmp0h1rnepfs5_flmnt-internal",
       "ipam": {},
       "internal": true
     },
     "flmnt-workflow": {
-      "name": "flmnt_flmnt-workflow",
+      "name": "tmp0h1rnepfs5_flmnt-workflow",
       "ipam": {},
       "internal": true
     },
     "flmnt-workflow-store": {
-      "name": "flmnt_flmnt-workflow-store",
+      "name": "tmp0h1rnepfs5_flmnt-workflow-store",
       "ipam": {},
       "internal": true
     }
   },
   "secrets": {
     "flmnt-eventstore": {
-      "name": "flmnt_flmnt-eventstore",
+      "name": "tmp0h1rnepfs5_flmnt-eventstore",
       "environment": "FLMNT_SECRET_EVENTSTORE"
     },
+    "flmnt-eventstore-core": {
+      "name": "tmp0h1rnepfs5_flmnt-eventstore-core",
+      "environment": "FLMNT_SECRET_EVENTSTORE_CORE"
+    },
+    "flmnt-eventstore-engine": {
+      "name": "tmp0h1rnepfs5_flmnt-eventstore-engine",
+      "environment": "FLMNT_SECRET_EVENTSTORE_ENGINE"
+    },
     "flmnt-eventstore-tls-key": {
-      "name": "flmnt_flmnt-eventstore-tls-key",
+      "name": "tmp0h1rnepfs5_flmnt-eventstore-tls-key",
       "environment": "FLMNT_SECRET_EVENTSTORE_TLS_KEY"
     },
     "flmnt-host-credential": {
-      "name": "flmnt_flmnt-host-credential",
+      "name": "tmp0h1rnepfs5_flmnt-host-credential",
       "environment": "FLMNT_SECRET_HOST_CREDENTIAL"
     },
     "flmnt-local-identity": {
-      "name": "flmnt_flmnt-local-identity",
+      "name": "tmp0h1rnepfs5_flmnt-local-identity",
       "environment": "FLMNT_SECRET_LOCAL_IDENTITY"
     },
     "flmnt-neo4j": {
-      "name": "flmnt_flmnt-neo4j",
+      "name": "tmp0h1rnepfs5_flmnt-neo4j",
       "environment": "FLMNT_SECRET_NEO4J"
     },
     "flmnt-neo4j-tls-key": {
-      "name": "flmnt_flmnt-neo4j-tls-key",
+      "name": "tmp0h1rnepfs5_flmnt-neo4j-tls-key",
       "environment": "FLMNT_SECRET_NEO4J_TLS_KEY"
     },
     "flmnt-redis": {
-      "name": "flmnt_flmnt-redis",
+      "name": "tmp0h1rnepfs5_flmnt-redis",
       "environment": "FLMNT_SECRET_REDIS"
     },
+    "flmnt-redis-core": {
+      "name": "tmp0h1rnepfs5_flmnt-redis-core",
+      "environment": "FLMNT_SECRET_REDIS_CORE"
+    },
+    "flmnt-redis-engine": {
+      "name": "tmp0h1rnepfs5_flmnt-redis-engine",
+      "environment": "FLMNT_SECRET_REDIS_ENGINE"
+    },
     "flmnt-redis-tls-key": {
-      "name": "flmnt_flmnt-redis-tls-key",
+      "name": "tmp0h1rnepfs5_flmnt-redis-tls-key",
       "environment": "FLMNT_SECRET_REDIS_TLS_KEY"
     },
     "flmnt-workflow-client-key": {
-      "name": "flmnt_flmnt-workflow-client-key",
+      "name": "tmp0h1rnepfs5_flmnt-workflow-client-key",
       "environment": "FLMNT_SECRET_WORKFLOW_CLIENT_KEY"
     },
     "flmnt-workflow-db": {
-      "name": "flmnt_flmnt-workflow-db",
+      "name": "tmp0h1rnepfs5_flmnt-workflow-db",
       "environment": "FLMNT_SECRET_WORKFLOW_DB"
     },
     "flmnt-workflow-db-tls-key": {
-      "name": "flmnt_flmnt-workflow-db-tls-key",
+      "name": "tmp0h1rnepfs5_flmnt-workflow-db-tls-key",
       "environment": "FLMNT_SECRET_WORKFLOW_DB_TLS_KEY"
     },
     "flmnt-workflow-tls-key": {
-      "name": "flmnt_flmnt-workflow-tls-key",
+      "name": "tmp0h1rnepfs5_flmnt-workflow-tls-key",
       "environment": "FLMNT_SECRET_WORKFLOW_TLS_KEY"
     }
   },
@@ -80,9 +96,9 @@
       "entrypoint": null,
       "environment": {
         "FLMNT_CACHE_CA": "/run/flmnt-ca.crt",
-        "FLMNT_CACHE_PASSWORD_FILE": "/run/secrets/flmnt-redis",
+        "FLMNT_CACHE_PASSWORD_FILE": "/run/secrets/flmnt-redis-core",
         "FLMNT_CACHE_URL": "rediss://flmnt-redis:6379",
-        "FLMNT_CACHE_USER": "default",
+        "FLMNT_CACHE_USER": "flmnt-core",
         "FLMNT_CORE_LISTEN": "0.0.0.0:4001",
         "FLMNT_GRAPH_CA": "/run/flmnt-ca.crt",
         "FLMNT_GRAPH_PASSWORD_FILE": "/run/secrets/flmnt-neo4j",
@@ -90,11 +106,11 @@
         "FLMNT_GRAPH_USER": "neo4j",
         "FLMNT_HOST_CREDENTIAL_HASH_FILE": "/run/secrets/flmnt-host-credential",
         "FLMNT_LOCAL_IDENTITY_FILE": "/run/secrets/flmnt-local-identity",
-        "FLMNT_LOG_PASSWORD_FILE": "/run/secrets/flmnt-eventstore",
+        "FLMNT_LOG_PASSWORD_FILE": "/run/secrets/flmnt-eventstore-core",
         "FLMNT_LOG_URL": "kurrentdb://flmnt-eventstore:2113?tlsCAFile=/run/flmnt-ca.crt",
-        "FLMNT_LOG_USER": "admin"
+        "FLMNT_LOG_USER": "flmnt-core"
       },
-      "image": "ghcr.io/mmmnt/flmnt-core@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "image": "ghcr.io/mmmnt/flmnt-core@sha256:167b9f623ad62a1c4400b5fbe9459177f3800176df727a4144e99e31d09094ad",
       "networks": {
         "flmnt-internal": null,
         "flmnt-workflow": null
@@ -128,6 +144,14 @@
           "target": "/run/secrets",
           "read_only": true,
           "volume": {}
+        },
+        {
+          "type": "bind",
+          "source": "/EXPORTS",
+          "target": "/var/lib/flmnt/exports",
+          "bind": {
+            "create_host_path": false
+          }
         }
       ],
       "depends_on": {
@@ -174,9 +198,9 @@
       "entrypoint": null,
       "environment": {
         "FLMNT_CACHE_CA": "/run/flmnt-ca.crt",
-        "FLMNT_CACHE_PASSWORD_FILE": "/run/secrets/flmnt-redis",
+        "FLMNT_CACHE_PASSWORD_FILE": "/run/secrets/flmnt-redis-engine",
         "FLMNT_CACHE_URL": "rediss://flmnt-redis:6379",
-        "FLMNT_CACHE_USER": "default",
+        "FLMNT_CACHE_USER": "flmnt-engine",
         "FLMNT_CORE_KEYS_URL": "http://flmnt-core:4001/.well-known/jwks.json",
         "FLMNT_ENCODER_DIR": "/opt/flmnt/encoder",
         "FLMNT_ENGINE_LISTEN": "0.0.0.0:4002",
@@ -184,11 +208,11 @@
         "FLMNT_GRAPH_PASSWORD_FILE": "/run/secrets/flmnt-neo4j",
         "FLMNT_GRAPH_URL": "bolt+s://flmnt-neo4j:7687",
         "FLMNT_GRAPH_USER": "neo4j",
-        "FLMNT_LOG_PASSWORD_FILE": "/run/secrets/flmnt-eventstore",
+        "FLMNT_LOG_PASSWORD_FILE": "/run/secrets/flmnt-eventstore-engine",
         "FLMNT_LOG_URL": "kurrentdb://flmnt-eventstore:2113?tlsCAFile=/run/flmnt-ca.crt",
-        "FLMNT_LOG_USER": "admin"
+        "FLMNT_LOG_USER": "flmnt-engine"
       },
-      "image": "ghcr.io/mmmnt/flmnt-engine@sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "image": "ghcr.io/mmmnt/flmnt-engine@sha256:812f88d8f6417cbc296142a0d5fc227b2ebab54cb899fe94956228aa22d013f4",
       "networks": {
         "flmnt-internal": null
       },
@@ -253,7 +277,7 @@
       "entrypoint": [
         "sh",
         "-c",
-        "install -d -m 0700 -o 1001 -g 1001 /tmp/certs /tmp/certs/ca\ninstall -m 0400 -o 1001 -g 1001 /run/flmnt-certs/node.crt /tmp/certs/\ninstall -m 0400 -o 1001 -g 1001 /run/secrets/flmnt-eventstore-tls-key /tmp/certs/node.key\ninstall -m 0444 -o 1001 -g 1001 /run/flmnt-ca.crt /tmp/certs/ca/ca.crt\nsetpriv --reuid=1001 --regid=1001 --init-groups /opt/kurrentdb/kurrentd \\\n  --certificate-file /tmp/certs/node.crt --certificate-private-key-file /tmp/certs/node.key \\\n  --trusted-root-certificates-path /tmp/certs/ca \u0026\npid=$$!\ntrap 'kill $$pid; wait $$pid' TERM INT\nuntil curl -fs --cacert /tmp/certs/ca/ca.crt https://localhost:2113/health/live \u003e/dev/null 2\u003e\u00261; do sleep 0.2; done\npw=$$(cat /run/secrets/flmnt-eventstore)\ncode=$$(printf 'user = \"admin:%s\"\\n' \"$$pw\" | curl -s --cacert /tmp/certs/ca/ca.crt -K - -o /dev/null -w '%{http_code}' https://localhost:2113/stats)\nif [ \"$$code\" != 200 ]; then\n  printf 'user = \"admin:changeit\"\\nheader = \"Content-Type: application/json\"\\ndata = \"{\\\\\"newPassword\\\\\":\\\\\"%s\\\\\"}\"\\n' \"$$pw\" \\\n    | curl -fs --cacert /tmp/certs/ca/ca.crt -K - -o /dev/null https://localhost:2113/users/admin/command/reset-password\nfi\nwait $$pid\n"
+        "install -d -m 0700 -o 1001 -g 1001 /tmp/certs /tmp/certs/ca\ninstall -m 0400 -o 1001 -g 1001 /run/flmnt-certs/node.crt /tmp/certs/\ninstall -m 0400 -o 1001 -g 1001 /run/secrets/flmnt-eventstore-tls-key /tmp/certs/node.key\ninstall -m 0444 -o 1001 -g 1001 /run/flmnt-ca.crt /tmp/certs/ca/ca.crt\nsetpriv --reuid=1001 --regid=1001 --init-groups /opt/kurrentdb/kurrentd \\\n  --certificate-file /tmp/certs/node.crt --certificate-private-key-file /tmp/certs/node.key \\\n  --trusted-root-certificates-path /tmp/certs/ca \u0026\npid=$$!\ntrap 'kill $$pid; wait $$pid' TERM INT\nuntil curl -fs --cacert /tmp/certs/ca/ca.crt https://localhost:2113/health/live \u003e/dev/null 2\u003e\u00261; do sleep 0.2; done\npw=$$(cat /run/secrets/flmnt-eventstore)\ncode=$$(printf 'user = \"admin:%s\"\\n' \"$$pw\" | curl -s --cacert /tmp/certs/ca/ca.crt -K - -o /dev/null -w '%{http_code}' https://localhost:2113/stats)\nif [ \"$$code\" != 200 ]; then\n  printf 'user = \"admin:changeit\"\\nheader = \"Content-Type: application/json\"\\ndata = \"{\\\\\"newPassword\\\\\":\\\\\"%s\\\\\"}\"\\n' \"$$pw\" \\\n    | curl -fs --cacert /tmp/certs/ca/ca.crt -K - -o /dev/null https://localhost:2113/users/admin/command/reset-password\nfi\n# core's and engine's own users (N3 as amended 2026-12-16): created on the first start, their passwords set from\n# their secrets on every later one. Both are in $$admins, since both read $$all: their credentials are separate,\n# their privileges are not. The store answers /health/live before it manages users, so each step is retried\n# until the user is created or, already there, has its password reset; within the health check's own window\n# (24 retries at 5s, 240 tries at 0.5s), past which the store stops and names the step\nfor svc in core engine; do\n  upw=$$(cat /run/secrets/flmnt-eventstore-$$svc)\n  tries=0\n  until [ \"$$(printf 'user = \"admin:%s\"\\nheader = \"Content-Type: application/json\"\\ndata = \"{\\\"loginName\\\":\\\"flmnt-%s\\\",\\\"fullName\\\":\\\"flmnt-%s\\\",\\\"password\\\":\\\"%s\\\",\\\"groups\\\":[\\\"$$admins\\\"]}\"\\n' \"$$pw\" \"$$svc\" \"$$svc\" \"$$upw\" \\\n      | curl -s --cacert /tmp/certs/ca/ca.crt -K - -o /dev/null -w '%{http_code}' https://localhost:2113/users)\" = 201 ] \\\n    || printf 'user = \"admin:%s\"\\nheader = \"Content-Type: application/json\"\\ndata = \"{\\\"newPassword\\\":\\\"%s\\\"}\"\\n' \"$$pw\" \"$$upw\" \\\n      | curl -fs --cacert /tmp/certs/ca/ca.crt -K - -o /dev/null https://localhost:2113/users/flmnt-$$svc/command/reset-password; do\n    tries=$$((tries + 1))\n    if [ \"$$tries\" -ge 240 ]; then\n      echo \"flmnt-eventstore: user flmnt-$$svc was neither created nor its password reset within the health check's window\" \u003e\u00262\n      kill $$pid; wait $$pid; exit 1\n    fi\n    sleep 0.5\n  done\ndone\nwait $$pid\n"
       ],
       "environment": {
         "HOME": "/tmp"
@@ -270,6 +294,14 @@
         {
           "source": "flmnt-eventstore-tls-key",
           "target": "/run/secrets/flmnt-eventstore-tls-key"
+        },
+        {
+          "source": "flmnt-eventstore-core",
+          "target": "/run/secrets/flmnt-eventstore-core"
+        },
+        {
+          "source": "flmnt-eventstore-engine",
+          "target": "/run/secrets/flmnt-eventstore-engine"
         }
       ],
       "user": "0:0",
@@ -307,7 +339,7 @@
       "healthcheck": {
         "test": [
           "CMD-SHELL",
-          "printf 'user = \"admin:%s\"\\n' \"$$(cat /run/secrets/flmnt-eventstore)\" | curl -fs --cacert /tmp/certs/ca/ca.crt -K - -o /dev/null https://localhost:2113/stats"
+          "printf 'user = \"flmnt-engine:%s\"\\n' \"$$(cat /run/secrets/flmnt-eventstore-engine)\" | curl -fs --cacert /tmp/certs/ca/ca.crt -K - -o /dev/null https://localhost:2113/stats"
         ],
         "timeout": "5s",
         "interval": "5s",
@@ -324,7 +356,7 @@
         "FLMNT_MCP_LISTEN": "0.0.0.0:8000",
         "FLMNT_MCP_ROUTER_URL": "http://flmnt-router:4000/graphql"
       },
-      "image": "ghcr.io/mmmnt/flmnt-mcp@sha256:2222222222222222222222222222222222222222222222222222222222222222",
+      "image": "ghcr.io/mmmnt/flmnt-mcp@sha256:4aec84bae74e31b7a6aca9395281f02e2ef29d111703c0834cfb734c67d50ba8",
       "networks": {
         "flmnt-edge": null,
         "flmnt-internal": null
@@ -439,7 +471,7 @@
       "entrypoint": [
         "sh",
         "-c",
-        "umask 077\ninstall -d -m 0700 -o redis -g redis /tmp/tls\ninstall -m 0400 -o redis -g redis /run/flmnt-certs/node.crt /run/flmnt-ca.crt /tmp/tls/\ninstall -m 0400 -o redis -g redis /run/secrets/flmnt-redis-tls-key /tmp/tls/node.key\n{\n  printf 'requirepass %s\\n' \"$$(cat /run/secrets/flmnt-redis)\"\n  printf '%s\\n' 'port 0' 'tls-port 6379' 'tls-cert-file /tmp/tls/node.crt' 'tls-key-file /tmp/tls/node.key' \\\n    'tls-ca-cert-file /tmp/tls/flmnt-ca.crt' 'tls-auth-clients no'\n} \u003e /tmp/redis.conf\ninstall -m 0400 -o redis -g redis /tmp/redis.conf /tmp/redis.run.conf\nexec setpriv --reuid=redis --regid=redis --init-groups redis-server /tmp/redis.run.conf --appendonly yes --dir /data\n"
+        "umask 077\ninstall -d -m 0700 -o redis -g redis /tmp/tls\ninstall -m 0400 -o redis -g redis /run/flmnt-certs/node.crt /run/flmnt-ca.crt /tmp/tls/\ninstall -m 0400 -o redis -g redis /run/secrets/flmnt-redis-tls-key /tmp/tls/node.key\n{\n  printf 'requirepass %s\\n' \"$$(cat /run/secrets/flmnt-redis)\"\n  # core's and engine's own users (N3 as amended 2026-12-16), each its own password\n  for svc in core engine; do\n    printf 'user flmnt-%s on \u003e%s ~* \u0026* +@all\\n' \"$$svc\" \"$$(cat /run/secrets/flmnt-redis-$$svc)\"\n  done\n  printf '%s\\n' 'port 0' 'tls-port 6379' 'tls-cert-file /tmp/tls/node.crt' 'tls-key-file /tmp/tls/node.key' \\\n    'tls-ca-cert-file /tmp/tls/flmnt-ca.crt' 'tls-auth-clients no'\n} \u003e /tmp/redis.conf\ninstall -m 0400 -o redis -g redis /tmp/redis.conf /tmp/redis.run.conf\nexec setpriv --reuid=redis --regid=redis --init-groups redis-server /tmp/redis.run.conf --appendonly yes --dir /data\n"
       ],
       "image": "redis@sha256:2e3eb11462c4e3759e6972678dd051d150ff54b1e60714b3c33b701260172a90",
       "networks": {
@@ -453,6 +485,14 @@
         {
           "source": "flmnt-redis-tls-key",
           "target": "/run/secrets/flmnt-redis-tls-key"
+        },
+        {
+          "source": "flmnt-redis-core",
+          "target": "/run/secrets/flmnt-redis-core"
+        },
+        {
+          "source": "flmnt-redis-engine",
+          "target": "/run/secrets/flmnt-redis-engine"
         }
       ],
       "volumes": [
@@ -551,7 +591,7 @@
         "FLMNT_GUARD_LISTEN": "0.0.0.0:4000",
         "FLMNT_GUARD_ROUTER_URL": "http://127.0.0.1:4010/graphql"
       },
-      "image": "ghcr.io/mmmnt/flmnt-router-guard@sha256:3333333333333333333333333333333333333333333333333333333333333333",
+      "image": "ghcr.io/mmmnt/flmnt-router-guard@sha256:68f3edd96c514e324e800d6009ede9250755ab9fba05499e087643bc4ab7c089",
       "network_mode": "service:flmnt-router",
       "read_only": true,
       "security_opt": [
@@ -586,14 +626,21 @@
       "entrypoint": [
         "sh",
         "-c",
-        "set -e\numask 077\ncd /run/secrets\n# core's: the three stores' credentials, the node's local identity, the host credential's hash and the key of its\n# client certificate for the workflow engine (FLMNT-ADR-013 amendment E5)\ninstall -m 0400 flmnt-eventstore flmnt-neo4j flmnt-redis flmnt-local-identity flmnt-host-credential \\\n  flmnt-workflow-client-key /run/flmnt-secrets/core/\n# engine's: the three stores' credentials alone\ninstall -m 0400 flmnt-eventstore flmnt-neo4j flmnt-redis /run/flmnt-secrets/engine/\nexec sleep infinity\n"
+        "set -e\numask 077\ncd /run/secrets\n# core's: its own users' passwords at the event store and the cache, the graph store's shared credential (N3 as\n# amended 2026-12-16), the node's local identity, the host credential's hash and the key of its client\n# certificate for the workflow engine (FLMNT-ADR-013 amendment E5)\ninstall -m 0400 flmnt-eventstore-core flmnt-neo4j flmnt-redis-core flmnt-local-identity flmnt-host-credential \\\n  flmnt-workflow-client-key /run/flmnt-secrets/core/\n# engine's: its own users' passwords at the event store and the cache, and the graph store's shared credential\ninstall -m 0400 flmnt-eventstore-engine flmnt-neo4j flmnt-redis-engine /run/flmnt-secrets/engine/\nexec sleep infinity\n"
       ],
       "image": "redis@sha256:2e3eb11462c4e3759e6972678dd051d150ff54b1e60714b3c33b701260172a90",
       "network_mode": "none",
       "secrets": [
         {
-          "source": "flmnt-eventstore",
-          "target": "/run/secrets/flmnt-eventstore",
+          "source": "flmnt-eventstore-core",
+          "target": "/run/secrets/flmnt-eventstore-core",
+          "uid": "1000",
+          "gid": "1000",
+          "mode": "0400"
+        },
+        {
+          "source": "flmnt-eventstore-engine",
+          "target": "/run/secrets/flmnt-eventstore-engine",
           "uid": "1000",
           "gid": "1000",
           "mode": "0400"
@@ -606,8 +653,15 @@
           "mode": "0400"
         },
         {
-          "source": "flmnt-redis",
-          "target": "/run/secrets/flmnt-redis",
+          "source": "flmnt-redis-core",
+          "target": "/run/secrets/flmnt-redis-core",
+          "uid": "1000",
+          "gid": "1000",
+          "mode": "0400"
+        },
+        {
+          "source": "flmnt-redis-engine",
+          "target": "/run/secrets/flmnt-redis-engine",
           "uid": "1000",
           "gid": "1000",
           "mode": "0400"
@@ -661,7 +715,7 @@
       "healthcheck": {
         "test": [
           "CMD-SHELL",
-          "cd /run/flmnt-secrets \u0026\u0026 test -s core/flmnt-eventstore \u0026\u0026 test -s core/flmnt-neo4j \u0026\u0026 test -s core/flmnt-redis \u0026\u0026 test -s core/flmnt-local-identity \u0026\u0026 test -s core/flmnt-host-credential \u0026\u0026 test -s core/flmnt-workflow-client-key \u0026\u0026 test -s engine/flmnt-eventstore \u0026\u0026 test -s engine/flmnt-neo4j \u0026\u0026 test -s engine/flmnt-redis"
+          "cd /run/flmnt-secrets \u0026\u0026 test -s core/flmnt-eventstore-core \u0026\u0026 test -s core/flmnt-neo4j \u0026\u0026 test -s core/flmnt-redis-core \u0026\u0026 test -s core/flmnt-local-identity \u0026\u0026 test -s core/flmnt-host-credential \u0026\u0026 test -s core/flmnt-workflow-client-key \u0026\u0026 test -s engine/flmnt-eventstore-engine \u0026\u0026 test -s engine/flmnt-neo4j \u0026\u0026 test -s engine/flmnt-redis-engine"
         ],
         "timeout": "5s",
         "interval": "1s",
@@ -881,7 +935,7 @@
   },
   "volumes": {
     "flmnt-secrets-core": {
-      "name": "flmnt_flmnt-secrets-core",
+      "name": "tmp0h1rnepfs5_flmnt-secrets-core",
       "driver_opts": {
         "device": "tmpfs",
         "o": "size=1m,mode=0700,uid=1000,gid=1000",
@@ -889,7 +943,7 @@
       }
     },
     "flmnt-secrets-engine": {
-      "name": "flmnt_flmnt-secrets-engine",
+      "name": "tmp0h1rnepfs5_flmnt-secrets-engine",
       "driver_opts": {
         "device": "tmpfs",
         "o": "size=1m,mode=0700,uid=1000,gid=1000",
